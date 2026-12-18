@@ -7,9 +7,7 @@ import { FuelPricesController } from './fuel-prices.controller.js';
 import { PricingService } from './pricing.service.js';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([FuelPrice, DeliverySettings, DistrictLocation]),
-  ],
+  imports: [TypeOrmModule.forFeature([FuelPrice, DeliverySettings, DistrictLocation])],
   controllers: [FuelPricesController],
   providers: [PricingService],
   exports: [PricingService],

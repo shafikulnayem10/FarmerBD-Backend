@@ -6,6 +6,7 @@ import {
 } from '../../common/constants/bd-locations.js';
 
 import { trim } from '../../common/transformers/trim.transformer.js';
+import { BdPhone } from '../../common/validators/phone.decorator.js';
 
 export class CreateAddressDto {
   @Transform(trim)
@@ -19,13 +20,8 @@ export class CreateAddressDto {
   @IsNotEmpty()
   @MaxLength(100)
   recipientName!: string;
-
-   @Transform(({ value }: { value: unknown }) =>
-   typeof value === 'string' ? value.trim() : value,
-   )
-   @IsString()
-   @IsNotEmpty()
-   phone!: string;
+  @BdPhone()
+  phone!: string;
 
   @IsIn(BD_DIVISIONS, { message: 'division must be a valid Bangladesh division' })
   division!: string;

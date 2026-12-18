@@ -1,10 +1,20 @@
-import { Column, CreateDateColumn, Entity, JoinColumn, OneToOne, PrimaryGeneratedColumn, UpdateDateColumn,} from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  JoinColumn,
+  OneToOne,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
 import type { Relation } from 'typeorm';
 import { VerificationStatus } from '../../common/enums/verification-status.enum.js';
 import { numericTransformer } from '../../common/transformers/numeric.transformer.js';
 import { Users } from '../../users/entities/users.entity.js';
 
 @Entity('farmer_profiles')
+@Index('IDX_farmer_profiles_district', ['district'])
 export class FarmerProfile {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -51,6 +61,12 @@ export class FarmerProfile {
 
   @Column({ type: 'text', nullable: true })
   bio!: string | null;
+
+  @Column({ name: 'profile_image_url', type: 'varchar', length: 500, nullable: true })
+  profileImageUrl!: string | null;
+
+  @Column({ name: 'profile_image_key', type: 'varchar', length: 255, nullable: true })
+  profileImageKey!: string | null;
 
   @Column({
     name: 'verification_status',

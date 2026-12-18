@@ -1,7 +1,8 @@
 import { Transform } from 'class-transformer';
-import { IsEnum, IsOptional, IsString,  MaxLength } from 'class-validator';'../../common/constants/validation.constants.js';
+import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
 import { BuyerType } from '../../common/enums/buyer-type.enum.js';
 import { trim } from '../../common/transformers/trim.transformer.js';
+import { BdPhone } from '../../common/validators/phone.decorator.js';
 
 export class UpdateBuyerProfileDto {
   @IsOptional()
@@ -15,9 +16,6 @@ export class UpdateBuyerProfileDto {
   businessName?: string;
 
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim().replace(/^\+88/, '') : value,
-  )
-  
+  @BdPhone()
   phone?: string;
 }

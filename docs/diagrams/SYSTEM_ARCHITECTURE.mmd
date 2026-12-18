@@ -1,0 +1,21 @@
+flowchart LR
+  subgraph Clients
+    WEB["Frontend SPA (planned)<br/>FRONTEND_URL"]
+  end
+  subgraph Render["Render web service"]
+    API["NestJS API /api<br/>Helmet · CORS · Throttler · ValidationPipe"]
+    JOBS["Scheduled jobs (same process)"]
+  end
+  DB[("PostgreSQL<br/>Neon / local")]
+  SSL["Stripe (test mode)"]
+  CLD["Cloudinary"]
+  LLM["Groq / Gemini (optional)"]
+  WEB -- "HTTPS JSON + Bearer JWT" --> API
+  WEB -- "redirect to pay" --> SSL
+  SSL -- "redirect + IPN" --> API
+  API -- "Validation API" --> SSL
+  API --> DB
+  JOBS --> DB
+  API -- "upload/delete" --> CLD
+  WEB -- "image URLs" --> CLD
+  API -- "chat + tools" --> LLM

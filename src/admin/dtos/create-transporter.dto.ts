@@ -1,8 +1,23 @@
 import { Transform } from 'class-transformer';
-import { ArrayMinSize, ArrayUnique, IsArray, IsEmail, IsEnum, IsIn, IsNotEmpty, IsNumber, IsString, Matches, Max, MaxLength, Min,} from 'class-validator';
+import {
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsEmail,
+  IsEnum,
+  IsIn,
+  IsNotEmpty,
+  IsNumber,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { BD_DISTRICTS } from '../../common/constants/bd-locations.js';
 import { VehicleType } from '../../common/enums/vehicle-type.enum.js';
 import { trim } from '../../common/transformers/trim.transformer.js';
+import { StrongPassword } from '../../common/validators/password.decorator.js';
+import { BdPhone } from '../../common/validators/phone.decorator.js';
 
 const DISTRICT_MESSAGE = 'must be a valid Bangladesh district';
 
@@ -20,11 +35,10 @@ export class CreateTransporterDto {
   @MaxLength(150)
   email!: string;
 
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim().replace(/^\+88/, '') : value,
-  )
+  @BdPhone()
   phone!: string;
 
+  @StrongPassword()
   password!: string;
 
   @IsEnum(VehicleType)

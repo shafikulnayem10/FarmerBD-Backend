@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToOne, PrimaryGeneratedColumn, UpdateDateColumn,} from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import type { Relation } from 'typeorm';
 import { DeliveryStatus } from '../../common/enums/delivery-status.enum.js';
 import { numericTransformer } from '../../common/transformers/numeric.transformer.js';
@@ -7,16 +7,24 @@ import { TransporterProfile } from '../../transporters/entities/transporter-prof
 import { Users } from '../../users/entities/users.entity.js';
 
 @Entity('deliveries')
-@Index(['transporterId'])
-@Index(['status'])
+@Index('IDX_deliveries_transporter_status', ['transporterId', 'status'])
+@Index('IDX_deliveries_status', ['status'])
+@Index('IDX_deliveries_order', ['orderId'])
+// An order may have several deliveries over time (declined / failed attempts),
+// but at most one active one. This partial unique index is what makes a
+// second concurrent claim fail.
+@Index('UQ_deliveries_active_order', ['orderId'], {
+  unique: true,
+  where: `"status" IN ('ASSIGNED', 'PICKED_UP', 'IN_TRANSIT')`,
+})
 export class Delivery {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column({ name: 'order_id', type: 'uuid', unique: true })
+  @Column({ name: 'order_id', type: 'uuid' })
   orderId!: string;
 
-  @OneToOne(() => Order, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => Order, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'order_id' })
   order!: Relation<Order>;
 
@@ -30,6 +38,7 @@ export class Delivery {
   @Column({ type: 'enum', enum: DeliveryStatus, default: DeliveryStatus.ASSIGNED })
   status!: DeliveryStatus;
 
+  /** Copied from the order's delivery fee snapshot; never recalculated. */
   @Column({ name: 'pickup_district', type: 'varchar', length: 50 })
   pickupDistrict!: string;
 
@@ -78,6 +87,13 @@ export class Delivery {
 
   @Column({ name: 'picked_up_at', type: 'timestamptz', nullable: true })
   pickedUpAt!: Date | null;
+
+  @Column({ name: 'in_transit_at', type: 'timestamptz', nullable: true })
+  inTransitAt!: Date | null;
+
+  /** Set when the assigned transporter declines the job before pickup. */
+  @Column({ name: 'declined_reason', type: 'text', nullable: true })
+  declinedReason!: string | null;
 
   @Column({ name: 'delivered_at', type: 'timestamptz', nullable: true })
   deliveredAt!: Date | null;

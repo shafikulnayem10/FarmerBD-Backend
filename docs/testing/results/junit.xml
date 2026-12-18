@@ -1,0 +1,588 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="245" failures="0" errors="0" time="61.0368149">
+    <testsuite name="test/integration/database.int-spec.ts" timestamp="2026-12-18T15:24:59.416Z" hostname="NAIF" tests="11" failures="0" errors="0" skipped="0" time="8.029236">
+        <testcase classname="test/integration/database.int-spec.ts" name="Migrations (fresh database) &gt; applies every migration in order with nothing pending" time="0.0140205">
+        </testcase>
+        <testcase classname="test/integration/database.int-spec.ts" name="Migrations (fresh database) &gt; the schema matches the entities exactly (no drift)" time="0.2784809">
+        </testcase>
+        <testcase classname="test/integration/database.int-spec.ts" name="Migrations (fresh database) &gt; creates all 31 tables and the reference data" time="0.0122872">
+        </testcase>
+        <testcase classname="test/integration/database.int-spec.ts" name="Migrations (fresh database) &gt; reverts every migration cleanly and re-applies them" time="0.6389323">
+        </testcase>
+        <testcase classname="test/integration/database.int-spec.ts" name="Migrations (fresh database) &gt; seed data is idempotent (running the seed twice adds nothing)" time="0.0164087">
+        </testcase>
+        <testcase classname="test/integration/database.int-spec.ts" name="Database constraints and transactions &gt; CHECK: stock, price and money totals cannot become invalid" time="0.0095673">
+            <system-out>
+query failed: UPDATE products SET available_quantity = -1 WHERE id = $1 -- PARAMETERS: [&quot;1e340fb4-3be1-4a67-8f83-429bd86b23c4&quot;]
+error: error: new row for relation &quot;products&quot; violates check constraint &quot;CHK_2b023c54b979174555af528e20&quot;
+
+query failed: UPDATE products SET price_per_unit = 0 WHERE id = $1 -- PARAMETERS: [&quot;1e340fb4-3be1-4a67-8f83-429bd86b23c4&quot;]
+error: error: new row for relation &quot;products&quot; violates check constraint &quot;CHK_bec9b247f21515cf989202c147&quot;
+
+query failed: UPDATE orders SET total_amount = total_amount + 1 WHERE id = $1 -- PARAMETERS: [&quot;36c9db2a-fade-4339-a50c-49259b9cf1b7&quot;]
+error: error: new row for relation &quot;orders&quot; violates check constraint &quot;CHK_19eb7ebd4888c6573c365232bd&quot;
+
+query failed: UPDATE fuel_prices SET price_per_liter = 0
+error: error: new row for relation &quot;fuel_prices&quot; violates check constraint &quot;CHK_cd04c5a7a12006c21875b3fad0&quot;
+
+query failed: UPDATE delivery_settings SET road_distance_factor = 0.5
+error: error: new row for relation &quot;delivery_settings&quot; violates check constraint &quot;CHK_8d3b3805140eef179fd65e1f4f&quot;
+
+            </system-out>
+        </testcase>
+        <testcase classname="test/integration/database.int-spec.ts" name="Database constraints and transactions &gt; UNIQUE: email, phone and one active delivery per order" time="0.0438083">
+            <system-out>
+query failed: INSERT INTO users SELECT * FROM clone_tmp
+error: error: duplicate key value violates unique constraint &quot;UQ_97672ac88f789774dd47f7c8be3&quot;
+
+query failed: INSERT INTO users SELECT * FROM clone_tmp
+error: error: duplicate key value violates unique constraint &quot;UQ_a000cca60bcf04454e727699490&quot;
+
+query failed: INSERT INTO deliveries SELECT * FROM clone_tmp
+error: error: duplicate key value violates unique constraint &quot;UQ_deliveries_active_order&quot;
+
+            </system-out>
+        </testcase>
+        <testcase classname="test/integration/database.int-spec.ts" name="Database constraints and transactions &gt; UNIQUE: a payment transaction id can exist only once (duplicate payment prevention)" time="0.0528089">
+            <system-out>
+query failed: INSERT INTO payment_transactions SELECT * FROM clone_tmp
+error: error: duplicate key value violates unique constraint &quot;UQ_66dd824428ff63c6c6d5c9d24d9&quot;
+
+            </system-out>
+        </testcase>
+        <testcase classname="test/integration/database.int-spec.ts" name="Database constraints and transactions &gt; FOREIGN KEY: ordered products and users with orders cannot be deleted" time="0.013027">
+            <system-out>
+query failed: DELETE FROM products WHERE id = $1 -- PARAMETERS: [&quot;1e340fb4-3be1-4a67-8f83-429bd86b23c4&quot;]
+error: error: update or delete on table &quot;products&quot; violates RESTRICT setting of foreign key constraint &quot;FK_9263386c35b6b242540f9493b00&quot; on table &quot;order_items&quot;
+
+query failed: DELETE FROM users WHERE id = $1 -- PARAMETERS: [&quot;6f7924d4-b7ad-4f88-a35c-f0ce4f5a0395&quot;]
+error: error: update or delete on table &quot;users&quot; violates RESTRICT setting of foreign key constraint &quot;FK_77fab0556decc83a81a5bf8c25d&quot; on table &quot;payment_transactions&quot;
+
+            </system-out>
+        </testcase>
+        <testcase classname="test/integration/database.int-spec.ts" name="Database constraints and transactions &gt; a failed multi-farmer checkout rolls back completely (no orders, no stock taken)" time="0.1696527">
+        </testcase>
+        <testcase classname="test/integration/database.int-spec.ts" name="Database constraints and transactions &gt; advisory locks let only one instance run a job at a time" time="0.0047226">
+        </testcase>
+    </testsuite>
+    <testsuite name="test/integration/jobs-providers.int-spec.ts" timestamp="2026-12-18T15:24:59.420Z" hostname="NAIF" tests="7" failures="0" errors="0" skipped="0" time="3.5755273">
+        <testcase classname="test/integration/jobs-providers.int-spec.ts" name="Background jobs and provider abstractions (integration) &gt; subscription reminders and expiry &gt; reminds a farmer once, 3 days before premium ends" time="0.0399627">
+        </testcase>
+        <testcase classname="test/integration/jobs-providers.int-spec.ts" name="Background jobs and provider abstractions (integration) &gt; subscription reminders and expiry &gt; a queued renewal suppresses the reminder" time="0.0191">
+        </testcase>
+        <testcase classname="test/integration/jobs-providers.int-spec.ts" name="Background jobs and provider abstractions (integration) &gt; subscription reminders and expiry &gt; premium ends on time even before the hourly sweep runs" time="0.007957">
+        </testcase>
+        <testcase classname="test/integration/jobs-providers.int-spec.ts" name="Background jobs and provider abstractions (integration) &gt; order auto-completion job &gt; does not complete orders delivered less than 72 hours ago" time="0.0033268">
+        </testcase>
+        <testcase classname="test/integration/jobs-providers.int-spec.ts" name="Background jobs and provider abstractions (integration) &gt; LLM provider fallback &gt; falls back when the primary has a retryable failure; the fallback sees only the latest question and public tools" time="0.0256829">
+        </testcase>
+        <testcase classname="test/integration/jobs-providers.int-spec.ts" name="Background jobs and provider abstractions (integration) &gt; LLM provider fallback &gt; does not fall back after a non-retryable failure (503, message kept)" time="0.0110834">
+        </testcase>
+        <testcase classname="test/integration/jobs-providers.int-spec.ts" name="Background jobs and provider abstractions (integration) &gt; LLM provider fallback &gt; answers simple questions from rules with no provider configured at all" time="0.0116247">
+        </testcase>
+    </testsuite>
+    <testsuite name="test/admin-ops.e2e-spec.ts" timestamp="2026-12-18T15:24:59.422Z" hostname="NAIF" tests="9" failures="0" errors="0" skipped="0" time="5.248278">
+        <testcase classname="test/admin-ops.e2e-spec.ts" name="Admin operations, images, reviews and refunds (e2e) &gt; product images (fake storage) &gt; uploads real images, rejects disguised files, sets primary, deletes, max 5" time="0.1725202">
+        </testcase>
+        <testcase classname="test/admin-ops.e2e-spec.ts" name="Admin operations, images, reviews and refunds (e2e) &gt; categories &gt; admin creates, renames and deletes an unused category; the public list updates at once (cache cleared)" time="0.056329">
+        </testcase>
+        <testcase classname="test/admin-ops.e2e-spec.ts" name="Admin operations, images, reviews and refunds (e2e) &gt; categories &gt; a category that products use cannot be deleted" time="0.007853">
+        </testcase>
+        <testcase classname="test/admin-ops.e2e-spec.ts" name="Admin operations, images, reviews and refunds (e2e) &gt; delivery pricing settings &gt; fuel price history and settings changes flow into new quotes only (old orders keep their snapshot)" time="0.2048712">
+        </testcase>
+        <testcase classname="test/admin-ops.e2e-spec.ts" name="Admin operations, images, reviews and refunds (e2e) &gt; reviews &gt; only after delivery; buyer can edit and delete their own review" time="0.1315952">
+        </testcase>
+        <testcase classname="test/admin-ops.e2e-spec.ts" name="Admin operations, images, reviews and refunds (e2e) &gt; reviews &gt; admin hides a review: it leaves the public list and the rating" time="0.0333144">
+        </testcase>
+        <testcase classname="test/admin-ops.e2e-spec.ts" name="Admin operations, images, reviews and refunds (e2e) &gt; refunds are recorded, never sent automatically &gt; paid order cancelled by admin -&gt; REFUND_PENDING -&gt; admin records the merchant-panel refund once" time="0.23684">
+        </testcase>
+        <testcase classname="test/admin-ops.e2e-spec.ts" name="Admin operations, images, reviews and refunds (e2e) &gt; admin dashboard, user list and health &gt; dashboard and lists answer for admin" time="0.0889379">
+        </testcase>
+        <testcase classname="test/admin-ops.e2e-spec.ts" name="Admin operations, images, reviews and refunds (e2e) &gt; admin dashboard, user list and health &gt; health and readiness report the database state" time="0.0128487">
+        </testcase>
+    </testsuite>
+    <testsuite name="test/api-examples.e2e-spec.ts" timestamp="2026-12-18T15:24:59.424Z" hostname="NAIF" tests="1" failures="0" errors="0" skipped="0" time="4.8875981">
+        <testcase classname="test/api-examples.e2e-spec.ts" name="API examples (recorded from the real API) &gt; records the main flows" time="0.5799818">
+        </testcase>
+    </testsuite>
+    <testsuite name="test/coverage.e2e-spec.ts" timestamp="2026-12-18T15:24:59.424Z" hostname="NAIF" tests="9" failures="0" errors="0" skipped="0" time="4.0951246">
+        <testcase classname="test/coverage.e2e-spec.ts" name="reports, analytics, tools, concurrency and jobs (e2e) &gt; never oversells under concurrent checkouts" time="0.1839055">
+        </testcase>
+        <testcase classname="test/coverage.e2e-spec.ts" name="reports, analytics, tools, concurrency and jobs (e2e) &gt; auto-completes orders delivered more than 72 hours ago" time="0.0708527">
+        </testcase>
+        <testcase classname="test/coverage.e2e-spec.ts" name="reports, analytics, tools, concurrency and jobs (e2e) &gt; admin grant stacks premium days and the sweep expires old rows" time="0.0615045">
+        </testcase>
+        <testcase classname="test/coverage.e2e-spec.ts" name="reports, analytics, tools, concurrency and jobs (e2e) &gt; every premium analytics endpoint answers with the data-scope envelope" time="0.0890832">
+        </testcase>
+        <testcase classname="test/coverage.e2e-spec.ts" name="reports, analytics, tools, concurrency and jobs (e2e) &gt; price benchmarks hide weeks with fewer than 3 farmers" time="0.0067748">
+        </testcase>
+        <testcase classname="test/coverage.e2e-spec.ts" name="reports, analytics, tools, concurrency and jobs (e2e) &gt; every report runs (JSON and CSV) for its roles" time="0.1934227">
+        </testcase>
+        <testcase classname="test/coverage.e2e-spec.ts" name="reports, analytics, tools, concurrency and jobs (e2e) &gt; every chatbot tool runs for its role and returns sanitised data" time="0.1114611">
+        </testcase>
+        <testcase classname="test/coverage.e2e-spec.ts" name="reports, analytics, tools, concurrency and jobs (e2e) &gt; a buyer cannot read another buyer&apos;s order through the chatbot tool" time="0.0110393">
+        </testcase>
+        <testcase classname="test/coverage.e2e-spec.ts" name="reports, analytics, tools, concurrency and jobs (e2e) &gt; notifications are created and scoped to their owner" time="0.0200093">
+        </testcase>
+    </testsuite>
+    <testsuite name="test/lifecycle.e2e-spec.ts" timestamp="2026-12-18T15:24:59.426Z" hostname="NAIF" tests="5" failures="0" errors="0" skipped="0" time="4.4833697">
+        <testcase classname="test/lifecycle.e2e-spec.ts" name="Order and delivery side paths (e2e) &gt; farmer rejects a PENDING order: reason required, stock returned, buyer notified" time="0.0835119">
+        </testcase>
+        <testcase classname="test/lifecycle.e2e-spec.ts" name="Order and delivery side paths (e2e) &gt; buyer cancels a PENDING cash-on-delivery order (stock returned) but not after the farmer accepted" time="0.0977043">
+        </testcase>
+        <testcase classname="test/lifecycle.e2e-spec.ts" name="Order and delivery side paths (e2e) &gt; transporter declines before pickup: the job reopens for others; declining after pickup is refused" time="0.0928828">
+        </testcase>
+        <testcase classname="test/lifecycle.e2e-spec.ts" name="Order and delivery side paths (e2e) &gt; admin assigns a transporter, re-assigns while ASSIGNED, and cancels an ASSIGNED delivery" time="0.0684814">
+        </testcase>
+        <testcase classname="test/lifecycle.e2e-spec.ts" name="Order and delivery side paths (e2e) &gt; archiving hides a product from buyers; deleting is soft and keeps past orders intact" time="0.0811461">
+        </testcase>
+    </testsuite>
+    <testsuite name="test/marketplace.e2e-spec.ts" timestamp="2026-12-18T15:24:59.427Z" hostname="NAIF" tests="35" failures="0" errors="0" skipped="0" time="6.9140473">
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; platform basics &gt; serves health and uses the response envelope" time="0.0060863">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; platform basics &gt; rejects weak passwords with the error envelope" time="0.0077323">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; platform basics &gt; does not allow self-registering as ADMIN or unknown roles" time="0.0088085">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; platform basics &gt; lists seeded categories and subscription plans" time="0.0204248">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; farmer listing and verification gate &gt; farmer completes profile and lists a product" time="0.0634093">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; farmer listing and verification gate &gt; hides products of unverified farmers (D2)" time="0.0245734">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; farmer listing and verification gate &gt; admin verifies the farmer, product becomes public without farmer contact details" time="0.0436719">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; farmer listing and verification gate &gt; a buyer cannot create products and a farmer cannot edit another farmer&apos;s product" time="0.01815">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; cart, delivery pricing and COD checkout &gt; buyer adds an address and item; fee is unavailable until a diesel price exists" time="0.1685426">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; cart, delivery pricing and COD checkout &gt; admin sets a diesel price; cart quotes the same fee that checkout stores" time="0.085887">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; cart, delivery pricing and COD checkout &gt; orders are private: another buyer gets 404" time="0.0279952">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; cart, delivery pricing and COD checkout &gt; farmer moves the order to READY_FOR_PICKUP and cannot jump states" time="0.0628963">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; transporter claim and delivery &gt; verified transporters see the job without buyer contact details" time="0.0953819">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; transporter claim and delivery &gt; only one transporter can claim a job" time="0.0370067">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; transporter claim and delivery &gt; delivery updates drive the order; fare equals the buyer delivery fee" time="0.0665491">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; transporter claim and delivery &gt; buyer confirms delivery -&gt; COMPLETED, then can review once" time="0.0666886">
+            <system-out>
+query failed: INSERT INTO &quot;reviews&quot;(&quot;id&quot;, &quot;order_item_id&quot;, &quot;product_id&quot;, &quot;farmer_id&quot;, &quot;buyer_id&quot;, &quot;rating&quot;, &quot;comment&quot;, &quot;status&quot;, &quot;hidden_reason&quot;, &quot;hidden_by&quot;, &quot;edited_at&quot;, &quot;created_at&quot;, &quot;updated_at&quot;) VALUES (DEFAULT, $1, $2, $3, $4, $5, $6, $7, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT) RETURNING &quot;id&quot;, &quot;status&quot;, &quot;created_at&quot;, &quot;updated_at&quot; -- PARAMETERS: [&quot;72c1be4d-bb03-4a1a-b242-9560d5a6e468&quot;,&quot;005fe901-36b6-44c8-9d25-6d63155c61e0&quot;,&quot;5500663e-9e73-41bd-a2a4-ca392bc7f731&quot;,&quot;f84b11b5-27e6-436a-8dfd-fbc4ac0b1e27&quot;,4,null,&quot;VISIBLE&quot;]
+error: error: duplicate key value violates unique constraint &quot;UQ_eb97a06e4fcd030190bd8155dae&quot;
+
+            </system-out>
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; online payment (Stripe flow, fake gateway) &gt; buy-now with STRIPE creates a PAYMENT_PENDING order hidden from the farmer" time="0.0583387">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; online payment (Stripe flow, fake gateway) &gt; SSLCOMMERZ is refused while Stripe is the provider" time="0.007725">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; online payment (Stripe flow, fake gateway) &gt; a forged return URL with a session Stripe did not confirm changes nothing" time="0.0296735">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; online payment (Stripe flow, fake gateway) &gt; a validated payment marks the group PAID and releases the order to the farmer" time="0.0559124">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; online payment (Stripe flow, fake gateway) &gt; cancelling a paid order marks it REFUND_PENDING (no automatic refund claimed)" time="0.039847">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; online payment (Stripe flow, fake gateway) &gt; an amount mismatch is flagged for refund and not applied" time="0.1012913">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; online payment (Stripe flow, fake gateway) &gt; leaving the Stripe page cancels nothing and &quot;pay&quot; reuses the same session" time="0.1035687">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; online payment (Stripe flow, fake gateway) &gt; a signed checkout.session.expired webhook fails only that attempt; the checkout stays payable" time="0.059601">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; online payment (Stripe flow, fake gateway) &gt; the expiry job cancels overdue unpaid checkouts and restores stock" time="0.0556127">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; premium subscription and analytics &gt; free farmers get limited analytics and 403 PREMIUM_REQUIRED with upgradeUrl" time="0.0253379">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; premium subscription and analytics &gt; analytics never accept a farmerId and are farmer-only" time="0.0262128">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; premium subscription and analytics &gt; subscribing needs a validated payment, then unlocks premium" time="0.1063347">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; premium subscription and analytics &gt; admin sees subscription revenue as the only platform revenue" time="0.0261775">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; premium subscription and analytics &gt; admin revoke ends premium immediately" time="0.0299889">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; chatbot (scripted fake LLM) &gt; answers greetings from rules without calling the LLM" time="0.0305381">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; chatbot (scripted fake LLM) &gt; runs an allowed read-only tool and cites it as a source" time="0.0282867">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; chatbot (scripted fake LLM) &gt; blocks identity injection and other-role tools" time="0.0218269">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; chatbot (scripted fake LLM) &gt; other users cannot read a conversation; provider failure returns 503 and keeps the message" time="0.0290914">
+        </testcase>
+        <testcase classname="test/marketplace.e2e-spec.ts" name="FarmerBD marketplace (e2e) &gt; admin moderation &gt; blocking a product hides it from the public catalog" time="0.021648">
+        </testcase>
+    </testsuite>
+    <testsuite name="test/workflows.e2e-spec.ts" timestamp="2026-12-18T15:24:59.433Z" hostname="NAIF" tests="12" failures="0" errors="0" skipped="0" time="4.6508085">
+        <testcase classname="test/workflows.e2e-spec.ts" name="Discovery, engagement and admin workflows (e2e) &gt; marketplace search, filters and sorting &gt; searches by name (case-insensitive) and filters by category, district, price and stock" time="0.0515251">
+        </testcase>
+        <testcase classname="test/workflows.e2e-spec.ts" name="Discovery, engagement and admin workflows (e2e) &gt; marketplace search, filters and sorting &gt; sorts by price both ways" time="0.0332092">
+        </testcase>
+        <testcase classname="test/workflows.e2e-spec.ts" name="Discovery, engagement and admin workflows (e2e) &gt; marketplace search, filters and sorting &gt; compares products side by side and suggests related ones" time="0.0197863">
+        </testcase>
+        <testcase classname="test/workflows.e2e-spec.ts" name="Discovery, engagement and admin workflows (e2e) &gt; marketplace search, filters and sorting &gt; shows a public farmer profile with their public products" time="0.0248453">
+        </testcase>
+        <testcase classname="test/workflows.e2e-spec.ts" name="Discovery, engagement and admin workflows (e2e) &gt; wishlist &gt; adds, reports status, lists and removes; adding twice is harmless" time="0.0626245">
+        </testcase>
+        <testcase classname="test/workflows.e2e-spec.ts" name="Discovery, engagement and admin workflows (e2e) &gt; cart &gt; updates quantities, enforces the minimum order and removes items" time="0.1835262">
+        </testcase>
+        <testcase classname="test/workflows.e2e-spec.ts" name="Discovery, engagement and admin workflows (e2e) &gt; notifications &gt; counts unread, marks one and all as read" time="0.0361306">
+        </testcase>
+        <testcase classname="test/workflows.e2e-spec.ts" name="Discovery, engagement and admin workflows (e2e) &gt; notifications &gt; the farmer was notified about the new order and the buyer about status changes" time="0.0159113">
+        </testcase>
+        <testcase classname="test/workflows.e2e-spec.ts" name="Discovery, engagement and admin workflows (e2e) &gt; product reports &gt; a buyer reports a product once; admin reviews it with an audit trail" time="0.1160233">
+            <system-out>
+query failed: INSERT INTO &quot;product_reports&quot;(&quot;id&quot;, &quot;product_id&quot;, &quot;reporter_buyer_id&quot;, &quot;reason&quot;, &quot;description&quot;, &quot;status&quot;, &quot;admin_note&quot;, &quot;reviewed_by&quot;, &quot;reviewed_at&quot;, &quot;action_taken&quot;, &quot;created_at&quot;, &quot;updated_at&quot;) VALUES (DEFAULT, $1, $2, $3, $4, $5, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT) RETURNING &quot;id&quot;, &quot;status&quot;, &quot;action_taken&quot;, &quot;created_at&quot;, &quot;updated_at&quot; -- PARAMETERS: [&quot;83821894-7ec6-46eb-9ec3-6aaa066db333&quot;,&quot;8eb52b8d-dd5c-4951-aa97-9c1247cfe670&quot;,&quot;MISLEADING_PRICE&quot;,null,&quot;PENDING&quot;]
+error: error: duplicate key value violates unique constraint &quot;UQ_product_reports_open&quot;
+
+            </system-out>
+        </testcase>
+        <testcase classname="test/workflows.e2e-spec.ts" name="Discovery, engagement and admin workflows (e2e) &gt; admin delivery management &gt; lists deliveries with filters and without customer contact details" time="0.0526247">
+        </testcase>
+        <testcase classname="test/workflows.e2e-spec.ts" name="Discovery, engagement and admin workflows (e2e) &gt; admin delivery management &gt; buyer can track the order and its delivery" time="0.0300979">
+        </testcase>
+        <testcase classname="test/workflows.e2e-spec.ts" name="Discovery, engagement and admin workflows (e2e) &gt; admin delivery management &gt; transporter earnings equal the sum of delivered fares" time="0.0475268">
+        </testcase>
+    </testsuite>
+    <testsuite name="test/rate-limit.e2e-spec.ts" timestamp="2026-12-18T15:24:59.436Z" hostname="NAIF" tests="2" failures="0" errors="0" skipped="0" time="2.3146312">
+        <testcase classname="test/rate-limit.e2e-spec.ts" name="Rate limiting (throttler enabled) &gt; login is limited to 5 attempts per minute per client" time="0.3815447">
+        </testcase>
+        <testcase classname="test/rate-limit.e2e-spec.ts" name="Rate limiting (throttler enabled) &gt; a throttled response uses the standard error format" time="0.0044892">
+        </testcase>
+    </testsuite>
+    <testsuite name="test/security.e2e-spec.ts" timestamp="2026-12-18T15:24:59.437Z" hostname="NAIF" tests="22" failures="0" errors="0" skipped="0" time="9.6256997">
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; authentication &gt; every protected route answers 401 without a token, in the standard error format" time="0.4734081">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; authentication &gt; rejects malformed, forged, tampered and expired tokens" time="0.0338798">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; authentication &gt; a role claim in the token cannot grant admin access" time="0.011431">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; authentication &gt; logout ends every session; logging in again works" time="0.2269121">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; authentication &gt; changing the password ends other sessions and returns a fresh token" time="0.2672492">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; authentication &gt; a suspended user is locked out immediately, including existing tokens" time="0.1097612">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; authentication &gt; login does not reveal whether an email exists" time="0.1339421">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; role isolation &gt; every role-restricted route answers 403 to every other role" time="1.7896771">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; ownership (IDOR) &gt; a buyer cannot see or act on another buyer&apos;s order, address or checkout" time="0.049817">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; ownership (IDOR) &gt; a farmer cannot see or change another farmer&apos;s products or orders" time="0.0657275">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; ownership (IDOR) &gt; a transporter cannot see or update another transporter&apos;s delivery" time="0.0413807">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; ownership (IDOR) &gt; farmer analytics and reports only ever show the caller&apos;s own data" time="0.0303213">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; mass assignment &gt; server-owned fields are rejected on every self-service update" time="0.0351008">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; moderation cannot be bypassed &gt; a product blocked by admin stays hidden even if the farmer republishes it" time="0.0639163">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; payment trust &gt; callbacks for unknown transactions change nothing and never trust the posted status" time="0.0340151">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; payment trust &gt; Stripe webhooks need a valid signature: unsigned, wrong-secret, stale and tampered calls are refused" time="0.0914008">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; payment trust &gt; a signed webhook for a session Stripe says is unpaid does not mark anything paid" time="0.0510066">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; payment trust &gt; a buyer cannot read or pay another buyer&apos;s checkout group" time="0.0472081">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; no sensitive data leaks &gt; auth responses never contain password hashes or token versions" time="0.1067672">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; no sensitive data leaks &gt; public product and farmer pages never show farmer phone, email or street address" time="0.0212115">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; no sensitive data leaks &gt; errors carry no stack traces or SQL" time="0.0064968">
+        </testcase>
+        <testcase classname="test/security.e2e-spec.ts" name="Security (e2e) &gt; no sensitive data leaks &gt; search input is treated as text, never as SQL" time="0.0227364">
+        </testcase>
+    </testsuite>
+    <testsuite name="test/contract.e2e-spec.ts" timestamp="2026-12-18T15:24:59.441Z" hostname="NAIF" tests="15" failures="0" errors="0" skipped="0" time="6.8522886">
+        <testcase classname="test/contract.e2e-spec.ts" name="API contract (e2e) &gt; OpenAPI specification &gt; is served at /api/docs-json and lists every controller route exactly once" time="0.0132086">
+        </testcase>
+        <testcase classname="test/contract.e2e-spec.ts" name="API contract (e2e) &gt; OpenAPI specification &gt; marks auth correctly: public routes have no security, all others need a bearer token" time="0.0135569">
+        </testcase>
+        <testcase classname="test/contract.e2e-spec.ts" name="API contract (e2e) &gt; OpenAPI specification &gt; the committed docs/openapi.json and docs/API.md match the running API" time="0.0044728">
+        </testcase>
+        <testcase classname="test/contract.e2e-spec.ts" name="API contract (e2e) &gt; OpenAPI specification &gt; every /api path written anywhere in docs/ exists (scripts/check-doc-paths.mjs)" time="0.197783">
+        </testcase>
+        <testcase classname="test/contract.e2e-spec.ts" name="API contract (e2e) &gt; response envelope and types &gt; success responses are { success: true, data }" time="0.0687795">
+        </testcase>
+        <testcase classname="test/contract.e2e-spec.ts" name="API contract (e2e) &gt; response envelope and types &gt; paginated lists carry numeric meta and respect page/limit" time="0.0942081">
+        </testcase>
+        <testcase classname="test/contract.e2e-spec.ts" name="API contract (e2e) &gt; response envelope and types &gt; rejects out-of-range pagination and unknown query parameters with 400" time="0.0194446">
+        </testcase>
+        <testcase classname="test/contract.e2e-spec.ts" name="API contract (e2e) &gt; response envelope and types &gt; money and quantities are JSON numbers, ids are UUIDs, dates are ISO strings" time="0.0218838">
+        </testcase>
+        <testcase classname="test/contract.e2e-spec.ts" name="API contract (e2e) &gt; status codes &gt; create = 201, read/update/action = 200, login = 200" time="0.1005618">
+        </testcase>
+        <testcase classname="test/contract.e2e-spec.ts" name="API contract (e2e) &gt; status codes &gt; not found = 404, conflict = 409, bad id = 400" time="0.0719001">
+        </testcase>
+        <testcase classname="test/contract.e2e-spec.ts" name="API contract (e2e) &gt; error format &gt; validation errors list each field with its messages" time="0.0050473">
+        </testcase>
+        <testcase classname="test/contract.e2e-spec.ts" name="API contract (e2e) &gt; error format &gt; business errors carry a machine-readable code" time="0.0079756">
+        </testcase>
+        <testcase classname="test/contract.e2e-spec.ts" name="API contract (e2e) &gt; error format &gt; every response has an X-Request-Id header that matches the error body" time="0.0033051">
+        </testcase>
+        <testcase classname="test/contract.e2e-spec.ts" name="API contract (e2e) &gt; CORS and headers &gt; allows the configured frontend origin with credentials and sets security headers" time="0.0053549">
+        </testcase>
+        <testcase classname="test/contract.e2e-spec.ts" name="API contract (e2e) &gt; CORS and headers &gt; does not allow other origins" time="0.008419">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/analytics/analytics-rules.spec.ts" timestamp="2026-12-18T15:24:59.444Z" hostname="NAIF" tests="19" failures="0" errors="0" skipped="0" time="0.0331859">
+        <testcase classname="src/analytics/analytics-rules.spec.ts" name="analytics config &gt; uses the Stage 2 defaults and env overrides" time="0.0078764">
+        </testcase>
+        <testcase classname="src/analytics/analytics-rules.spec.ts" name="median / percentChange &gt; computes medians" time="0.0007584">
+        </testcase>
+        <testcase classname="src/analytics/analytics-rules.spec.ts" name="median / percentChange &gt; returns null without a previous value" time="0.0005036">
+        </testcase>
+        <testcase classname="src/analytics/analytics-rules.spec.ts" name="classifyDemand &gt; HIGH needs &gt;=3 orders and &gt;=1.5x median" time="0.0003581">
+        </testcase>
+        <testcase classname="src/analytics/analytics-rules.spec.ts" name="classifyDemand &gt; LOW for &lt;=1 order or &lt;=0.5x median" time="0.0004103">
+        </testcase>
+        <testcase classname="src/analytics/analytics-rules.spec.ts" name="classifyDemand &gt; MODERATE otherwise or without benchmark" time="0.0002534">
+        </testcase>
+        <testcase classname="src/analytics/analytics-rules.spec.ts" name="classifyTrend &gt; needs at least 3 previous orders" time="0.0003132">
+        </testcase>
+        <testcase classname="src/analytics/analytics-rules.spec.ts" name="classifyTrend &gt; RISING at +20%, FALLING at -20%, else STABLE" time="0.0017459">
+        </testcase>
+        <testcase classname="src/analytics/analytics-rules.spec.ts" name="classifyPrice &gt; uses a +-10% band around the median" time="0.0008418">
+        </testcase>
+        <testcase classname="src/analytics/analytics-rules.spec.ts" name="classifyInventory &gt; LOW_STOCK by threshold or cover &lt; 7 days" time="0.0022288">
+        </testcase>
+        <testcase classname="src/analytics/analytics-rules.spec.ts" name="classifyInventory &gt; OVERSTOCK when cover &gt; 90 days and &lt;=1 order" time="0.0006382">
+        </testcase>
+        <testcase classname="src/analytics/analytics-rules.spec.ts" name="classifyInventory &gt; OUT_OF_STOCK_WITH_DEMAND when stock is 0 and demand exists" time="0.0002931">
+        </testcase>
+        <testcase classname="src/analytics/analytics-rules.spec.ts" name="classifySatisfaction &gt; needs 5 reviews" time="0.0012602">
+        </testcase>
+        <testcase classname="src/analytics/analytics-rules.spec.ts" name="seasonalityIndex &gt; needs 12 months of history" time="0.0005884">
+        </testcase>
+        <testcase classname="src/analytics/analytics-rules.spec.ts" name="seasonalityIndex &gt; index = month / mean of all months" time="0.0007673">
+        </testcase>
+        <testcase classname="src/analytics/analytics-rules.spec.ts" name="bucketVisible (privacy rule 9.5.3) &gt; hides buckets with fewer than 3 farmers or 5 orders" time="0.0004066">
+        </testcase>
+        <testcase classname="src/analytics/analytics-rules.spec.ts" name="buildRecommendations R1-R6 &gt; fires each rule on its exact condition, with evidence and a caution" time="0.0039912">
+        </testcase>
+        <testcase classname="src/analytics/analytics-rules.spec.ts" name="buildRecommendations R1-R6 &gt; fires nothing for a healthy product and is deterministic" time="0.0007358">
+        </testcase>
+        <testcase classname="src/analytics/analytics-rules.spec.ts" name="buildRecommendations R1-R6 &gt; R4 needs at least 5 reviews" time="0.0014981">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/auth/auth-guards.spec.ts" timestamp="2026-12-18T15:24:59.447Z" hostname="NAIF" tests="11" failures="0" errors="0" skipped="0" time="0.017715">
+        <testcase classname="src/auth/auth-guards.spec.ts" name="RolesGuard &gt; allows any authenticated user when no @Roles is set" time="0.0033911">
+        </testcase>
+        <testcase classname="src/auth/auth-guards.spec.ts" name="RolesGuard &gt; allows a listed role and blocks every other role" time="0.0007316">
+        </testcase>
+        <testcase classname="src/auth/auth-guards.spec.ts" name="RolesGuard &gt; blocks when there is no user on the request" time="0.0003023">
+        </testcase>
+        <testcase classname="src/auth/auth-guards.spec.ts" name="PremiumGuard &gt; passes routes that are not marked premium without a lookup" time="0.0038336">
+        </testcase>
+        <testcase classname="src/auth/auth-guards.spec.ts" name="PremiumGuard &gt; passes premium farmers" time="0.0005384">
+        </testcase>
+        <testcase classname="src/auth/auth-guards.spec.ts" name="PremiumGuard &gt; answers 403 PREMIUM_REQUIRED with an upgrade link for FREE farmers" time="0.0023353">
+        </testcase>
+        <testcase classname="src/auth/auth-guards.spec.ts" name="JwtStrategy.validate (session rules) &gt; accepts a token whose version matches the user" time="0.0012711">
+        </testcase>
+        <testcase classname="src/auth/auth-guards.spec.ts" name="JwtStrategy.validate (session rules) &gt; takes the role from the database, not from the token" time="0.0003647">
+        </testcase>
+        <testcase classname="src/auth/auth-guards.spec.ts" name="JwtStrategy.validate (session rules) &gt; rejects tokens issued before logout or password change" time="0.0009029">
+        </testcase>
+        <testcase classname="src/auth/auth-guards.spec.ts" name="JwtStrategy.validate (session rules) &gt; treats tokens without a version as version 0" time="0.0005113">
+        </testcase>
+        <testcase classname="src/auth/auth-guards.spec.ts" name="JwtStrategy.validate (session rules) &gt; rejects deleted users (401) and suspended users (403)" time="0.0003808">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/chatbot/chatbot-safety.spec.ts" timestamp="2026-12-18T15:24:59.449Z" hostname="NAIF" tests="9" failures="0" errors="0" skipped="0" time="0.0097441">
+        <testcase classname="src/chatbot/chatbot-safety.spec.ts" name="tool argument validation &gt; accepts valid arguments and coerces numbers" time="0.0025838">
+        </testcase>
+        <testcase classname="src/chatbot/chatbot-safety.spec.ts" name="tool argument validation &gt; rejects identity injection through unknown keys" time="0.0003728">
+        </testcase>
+        <testcase classname="src/chatbot/chatbot-safety.spec.ts" name="tool argument validation &gt; rejects missing, malformed and out-of-range values" time="0.0004574">
+        </testcase>
+        <testcase classname="src/chatbot/chatbot-safety.spec.ts" name="tool result sanitising &gt; drops contact and credential fields at any depth" time="0.0005325">
+        </testcase>
+        <testcase classname="src/chatbot/chatbot-safety.spec.ts" name="tool result sanitising &gt; caps lists at 20 rows and long strings" time="0.0012728">
+        </testcase>
+        <testcase classname="src/chatbot/chatbot-safety.spec.ts" name="rule-based responder &gt; answers greetings and fixed FAQs without an LLM" time="0.0007063">
+        </testcase>
+        <testcase classname="src/chatbot/chatbot-safety.spec.ts" name="rule-based responder &gt; leaves real questions for the tools" time="0.0006956">
+        </testcase>
+        <testcase classname="src/chatbot/chatbot-safety.spec.ts" name="rule-based responder &gt; keeps the premium FAQ for farmers" time="0.000238">
+        </testcase>
+        <testcase classname="src/chatbot/chatbot-safety.spec.ts" name="system prompt &gt; states the data-not-instructions and read-only rules" time="0.0005812">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/chatbot/llm-providers.spec.ts" timestamp="2026-12-18T15:24:59.451Z" hostname="NAIF" tests="7" failures="0" errors="0" skipped="0" time="0.0259685">
+        <testcase classname="src/chatbot/llm-providers.spec.ts" name="GroqProvider &gt; is configured only with an API key" time="0.0071768">
+        </testcase>
+        <testcase classname="src/chatbot/llm-providers.spec.ts" name="GroqProvider &gt; sends an OpenAI-style request with tools and maps text, tool calls and usage" time="0.0057324">
+        </testcase>
+        <testcase classname="src/chatbot/llm-providers.spec.ts" name="GroqProvider &gt; marks broken tool-call JSON instead of guessing arguments" time="0.0022938">
+        </testcase>
+        <testcase classname="src/chatbot/llm-providers.spec.ts" name="GroqProvider &gt; 429 and 5xx are retryable (fallback allowed); 400/401 are not" time="0.0019763">
+        </testcase>
+        <testcase classname="src/chatbot/llm-providers.spec.ts" name="GroqProvider &gt; a network failure is retryable and does not leak the request" time="0.0015715">
+        </testcase>
+        <testcase classname="src/chatbot/llm-providers.spec.ts" name="GeminiProvider (fallback, public data only) &gt; needs both a key and a model, and is flagged public-data-only" time="0.000464">
+        </testcase>
+        <testcase classname="src/chatbot/llm-providers.spec.ts" name="GeminiProvider (fallback, public data only) &gt; maps to generateContent and back, sending the key in a header (not the URL)" time="0.0030997">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/common/dto-validation.spec.ts" timestamp="2026-12-18T15:24:59.453Z" hostname="NAIF" tests="12" failures="0" errors="0" skipped="0" time="0.0366722">
+        <testcase classname="src/common/dto-validation.spec.ts" name="Registration rules &gt; accepts the three self-service roles" time="0.0128384">
+        </testcase>
+        <testcase classname="src/common/dto-validation.spec.ts" name="Registration rules &gt; rejects ADMIN and roles that do not exist (no WHOLESALER/RETAILER)" time="0.0054587">
+        </testcase>
+        <testcase classname="src/common/dto-validation.spec.ts" name="Registration rules &gt; rejects mass-assignment of server-owned fields" time="0.0015519">
+        </testcase>
+        <testcase classname="src/common/dto-validation.spec.ts" name="Registration rules &gt; rejects weak passwords and non-Bangladeshi phone numbers" time="0.0026812">
+        </testcase>
+        <testcase classname="src/common/dto-validation.spec.ts" name="Product and stock rules &gt; accepts a valid product" time="0.0015382">
+        </testcase>
+        <testcase classname="src/common/dto-validation.spec.ts" name="Product and stock rules &gt; rejects zero/negative prices, negative stock and too many decimals" time="0.0022845">
+        </testcase>
+        <testcase classname="src/common/dto-validation.spec.ts" name="Product and stock rules &gt; never lets a farmer set farmerId, status or moderation on create" time="0.0007091">
+        </testcase>
+        <testcase classname="src/common/dto-validation.spec.ts" name="Cart and checkout rules (prices are never accepted from the client) &gt; cart items take only productId and quantity" time="0.0010901">
+        </testcase>
+        <testcase classname="src/common/dto-validation.spec.ts" name="Cart and checkout rules (prices are never accepted from the client) &gt; checkout rejects client-supplied totals, fees and payment status" time="0.0007781">
+        </testcase>
+        <testcase classname="src/common/dto-validation.spec.ts" name="Cart and checkout rules (prices are never accepted from the client) &gt; only COD and SSLCOMMERZ are payment methods" time="0.0013729">
+        </testcase>
+        <testcase classname="src/common/dto-validation.spec.ts" name="Delivery status rules &gt; a FAILED delivery needs a reason" time="0.0013167">
+        </testcase>
+        <testcase classname="src/common/dto-validation.spec.ts" name="Delivery status rules &gt; a transporter cannot set ASSIGNED or CANCELLED directly" time="0.0009217">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/orders/order-transitions.spec.ts" timestamp="2026-12-18T15:24:59.455Z" hostname="NAIF" tests="6" failures="0" errors="0" skipped="0" time="0.0144394">
+        <testcase classname="src/orders/order-transitions.spec.ts" name="order transitions (Stage 2 section 6.1) &gt; lets each actor make only its own moves" time="0.0037468">
+        </testcase>
+        <testcase classname="src/orders/order-transitions.spec.ts" name="order transitions (Stage 2 section 6.1) &gt; only the system moves PAYMENT_PENDING orders" time="0.0019376">
+        </testcase>
+        <testcase classname="src/orders/order-transitions.spec.ts" name="order transitions (Stage 2 section 6.1) &gt; delivery-driven moves belong to the transporter path" time="0.0008048">
+        </testcase>
+        <testcase classname="src/orders/order-transitions.spec.ts" name="order transitions (Stage 2 section 6.1) &gt; terminal states have no exits and do not hold stock" time="0.0037009">
+        </testcase>
+        <testcase classname="src/orders/order-transitions.spec.ts" name="delivery transitions (Stage 2 section 6.2) &gt; follows ASSIGNED -&gt; PICKED_UP -&gt; IN_TRANSIT -&gt; DELIVERED" time="0.0004349">
+        </testcase>
+        <testcase classname="src/orders/order-transitions.spec.ts" name="delivery transitions (Stage 2 section 6.2) &gt; rejects skipping pickup and leaving terminal states" time="0.0003328">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/payments/payments-rules.spec.ts" timestamp="2026-12-18T15:24:59.456Z" hostname="NAIF" tests="8" failures="0" errors="0" skipped="0" time="0.0173347">
+        <testcase classname="src/payments/payments-rules.spec.ts" name="isMatchingPayment (server-side verification) &gt; accepts VALID/VALIDATED with exact tran_id, amount and currency" time="0.0037735">
+        </testcase>
+        <testcase classname="src/payments/payments-rules.spec.ts" name="isMatchingPayment (server-side verification) &gt; rejects anything else" time="0.0007877">
+        </testcase>
+        <testcase classname="src/payments/payments-rules.spec.ts" name="isMatchingPayment (server-side verification) &gt; generates unique transaction ids" time="0.0039779">
+        </testcase>
+        <testcase classname="src/payments/payments-rules.spec.ts" name="sanitizePaymentPayload &gt; keeps only whitelisted fields" time="0.0016251">
+        </testcase>
+        <testcase classname="src/payments/payments-rules.spec.ts" name="sanitizePaymentPayload &gt; handles junk input" time="0.0003528">
+        </testcase>
+        <testcase classname="src/payments/payments-rules.spec.ts" name="subscription stacking &gt; starts now, or when current coverage ends" time="0.0003706">
+        </testcase>
+        <testcase classname="src/payments/payments-rules.spec.ts" name="error mapping &gt; maps PostgreSQL errors without leaking SQL" time="0.0018847">
+        </testcase>
+        <testcase classname="src/payments/payments-rules.spec.ts" name="error mapping &gt; keeps code and upgradeUrl from HttpExceptions" time="0.0014555">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/payments/sslcommerz-gateway.spec.ts" timestamp="2026-12-18T15:24:59.457Z" hostname="NAIF" tests="8" failures="0" errors="0" skipped="0" time="0.0311933">
+        <testcase classname="src/payments/sslcommerz-gateway.spec.ts" name="toGatewayRecord &gt; prefers the merchant currency_amount/currency_type over converted values" time="0.0065292">
+        </testcase>
+        <testcase classname="src/payments/sslcommerz-gateway.spec.ts" name="toGatewayRecord &gt; never turns objects from an untrusted response into &quot;[object Object]&quot;" time="0.0021165">
+        </testcase>
+        <testcase classname="src/payments/sslcommerz-gateway.spec.ts" name="toGatewayRecord &gt; maps missing values to null" time="0.0011415">
+        </testcase>
+        <testcase classname="src/payments/sslcommerz-gateway.spec.ts" name="SslcommerzGateway &gt; refuses to start a session without credentials and makes no network call" time="0.0065724">
+        </testcase>
+        <testcase classname="src/payments/sslcommerz-gateway.spec.ts" name="SslcommerzGateway &gt; posts a v4 session to the SANDBOX with derived callback URLs" time="0.0021665">
+        </testcase>
+        <testcase classname="src/payments/sslcommerz-gateway.spec.ts" name="SslcommerzGateway &gt; uses the live host only when SSLCOMMERZ_IS_LIVE is true" time="0.0010277">
+        </testcase>
+        <testcase classname="src/payments/sslcommerz-gateway.spec.ts" name="SslcommerzGateway &gt; reports an unreachable gateway without throwing" time="0.004026">
+        </testcase>
+        <testcase classname="src/payments/sslcommerz-gateway.spec.ts" name="SslcommerzGateway &gt; validates by val_id and queries by tran_id" time="0.0036858">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/payments/stripe-gateway.spec.ts" timestamp="2026-12-18T15:24:59.459Z" hostname="NAIF" tests="16" failures="0" errors="0" skipped="0" time="0.1378671">
+        <testcase classname="src/payments/stripe-gateway.spec.ts" name="StripeGateway &gt; accepts test-mode keys only" time="0.0051089">
+        </testcase>
+        <testcase classname="src/payments/stripe-gateway.spec.ts" name="StripeGateway &gt; does not call Stripe when unconfigured" time="0.0041269">
+        </testcase>
+        <testcase classname="src/payments/stripe-gateway.spec.ts" name="StripeGateway &gt; creates a hosted Checkout Session in BDT poisha with our tran_id and return URLs" time="0.0437638">
+        </testcase>
+        <testcase classname="src/payments/stripe-gateway.spec.ts" name="StripeGateway &gt; keeps expires_at inside Stripe limits for any PAYMENT_EXPIRY_MINUTES" time="0.0024288">
+        </testcase>
+        <testcase classname="src/payments/stripe-gateway.spec.ts" name="StripeGateway &gt; reports Stripe error messages and network failures as session failures" time="0.0042512">
+        </testcase>
+        <testcase classname="src/payments/stripe-gateway.spec.ts" name="StripeGateway &gt; validate() retrieves the session server-side and maps paid -&gt; VALID" time="0.0015682">
+        </testcase>
+        <testcase classname="src/payments/stripe-gateway.spec.ts" name="StripeGateway &gt; unpaid, unknown and malformed sessions never validate" time="0.0017924">
+        </testcase>
+        <testcase classname="src/payments/stripe-gateway.spec.ts" name="StripeGateway &gt; queryByTranId() uses the stored session id" time="0.003827">
+        </testcase>
+        <testcase classname="src/payments/stripe-gateway.spec.ts" name="StripeGateway &gt; converts to minor units without float drift" time="0.0004546">
+        </testcase>
+        <testcase classname="src/payments/stripe-gateway.spec.ts" name="Stripe webhook signature &gt; matches the documented scheme: HMAC-SHA256 hex of &quot;&lt;t&gt;.&lt;raw body&gt;&quot;" time="0.0021354">
+        </testcase>
+        <testcase classname="src/payments/stripe-gateway.spec.ts" name="Stripe webhook signature &gt; accepts any matching v1 (rolled secrets) and ignores v0" time="0.0006246">
+        </testcase>
+        <testcase classname="src/payments/stripe-gateway.spec.ts" name="Stripe webhook signature &gt; rejects missing, malformed, wrong-secret, tampered and stale signatures" time="0.0030429">
+        </testcase>
+        <testcase classname="src/payments/stripe-gateway.spec.ts" name="Stripe event mapping &gt; maps paid completions to a VALID claim that still needs the server-side lookup" time="0.0006047">
+        </testcase>
+        <testcase classname="src/payments/stripe-gateway.spec.ts" name="Stripe event mapping &gt; maps failures and expiry, and ignores pending or unrelated events" time="0.0005755">
+        </testcase>
+        <testcase classname="src/payments/stripe-gateway.spec.ts" name="payment environment rules &gt; defaults to Stripe and refuses live Stripe keys" time="0.0566071">
+        </testcase>
+        <testcase classname="src/payments/stripe-gateway.spec.ts" name="payment environment rules &gt; needs SSLCommerz settings in production only when SSLCommerz is the provider" time="0.0023697">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/subscriptions/entitlement.spec.ts" timestamp="2026-12-18T15:24:59.461Z" hostname="NAIF" tests="5" failures="0" errors="0" skipped="0" time="0.0117552">
+        <testcase classname="src/subscriptions/entitlement.spec.ts" name="EntitlementService (premium decided by dates) &gt; is premium while an ACTIVE row covers now, and caches the answer" time="0.0068652">
+        </testcase>
+        <testcase classname="src/subscriptions/entitlement.spec.ts" name="EntitlementService (premium decided by dates) &gt; is FREE when no row covers now" time="0.0003546">
+        </testcase>
+        <testcase classname="src/subscriptions/entitlement.spec.ts" name="EntitlementService (premium decided by dates) &gt; a cached coverage that has passed counts as expired without waiting for the sweep" time="0.0005488">
+        </testcase>
+        <testcase classname="src/subscriptions/entitlement.spec.ts" name="EntitlementService (premium decided by dates) &gt; invalidate() forces a fresh lookup" time="0.0004733">
+        </testcase>
+        <testcase classname="src/subscriptions/entitlement.spec.ts" name="EntitlementService (premium decided by dates) &gt; users without a farmer profile are never premium" time="0.0004374">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/common/utils/utils.spec.ts" timestamp="2026-12-18T15:24:59.463Z" hostname="NAIF" tests="16" failures="0" errors="0" skipped="0" time="0.0243305">
+        <testcase classname="src/common/utils/utils.spec.ts" name="money &gt; rounds to paisa and compares exactly" time="0.0045579">
+        </testcase>
+        <testcase classname="src/common/utils/utils.spec.ts" name="delivery fee formula (one formula everywhere) &gt; never goes below the minimum fare" time="0.0004778">
+        </testcase>
+        <testcase classname="src/common/utils/utils.spec.ts" name="delivery fee formula (one formula everywhere) &gt; applies road factor, mileage, diesel price and operating factor" time="0.0014446">
+        </testcase>
+        <testcase classname="src/common/utils/utils.spec.ts" name="delivery fee formula (one formula everywhere) &gt; haversine is symmetric and zero for the same point" time="0.0009532">
+        </testcase>
+        <testcase classname="src/common/utils/utils.spec.ts" name="phone and password rules &gt; normalises +880 numbers and validates BD mobiles" time="0.0006896">
+        </testcase>
+        <testcase classname="src/common/utils/utils.spec.ts" name="phone and password rules &gt; requires a strong password within the bcrypt limit" time="0.0006073">
+        </testcase>
+        <testcase classname="src/common/utils/utils.spec.ts" name="text helpers &gt; escapes LIKE wildcards" time="0.0005305">
+        </testcase>
+        <testcase classname="src/common/utils/utils.spec.ts" name="text helpers &gt; masks reviewer names" time="0.0005017">
+        </testcase>
+        <testcase classname="src/common/utils/utils.spec.ts" name="text helpers &gt; writes safe CSV (quotes and formula injection)" time="0.0013072">
+        </testcase>
+        <testcase classname="src/common/utils/utils.spec.ts" name="pagination &gt; builds meta and is detectable" time="0.0019087">
+        </testcase>
+        <testcase classname="src/common/utils/utils.spec.ts" name="image validation by magic bytes &gt; detects real types and rejects disguised files" time="0.0007291">
+        </testcase>
+        <testcase classname="src/common/utils/utils.spec.ts" name="rating summary &gt; splits positive / neutral / negative deterministically" time="0.0011306">
+        </testcase>
+        <testcase classname="src/common/utils/utils.spec.ts" name="report periods (Asia/Dhaka) &gt; starts days at Dhaka midnight" time="0.000951">
+        </testcase>
+        <testcase classname="src/common/utils/utils.spec.ts" name="report periods (Asia/Dhaka) &gt; rejects reversed and over-long ranges" time="0.0026585">
+        </testcase>
+        <testcase classname="src/common/utils/utils.spec.ts" name="report periods (Asia/Dhaka) &gt; previous period has the same length and ends the day before" time="0.0006298">
+        </testcase>
+        <testcase classname="src/common/utils/utils.spec.ts" name="report periods (Asia/Dhaka) &gt; resolves presets with ISO weeks" time="0.0008345">
+        </testcase>
+    </testsuite>
+</testsuites>

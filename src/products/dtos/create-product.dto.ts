@@ -39,6 +39,12 @@ export class CreateProductDto {
   minOrderQuantity?: number;
 
   @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0)
+  @Max(1000000)
+  lowStockThreshold?: number;
+
+  @IsOptional()
   @IsDateString()
   harvestDate?: string;
 

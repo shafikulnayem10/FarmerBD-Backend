@@ -1,8 +1,11 @@
 import { Transform, Type } from 'class-transformer';
-import {IsBoolean,IsIn,IsNumber,IsOptional, IsString, IsUUID, MaxLength, Min,} from 'class-validator';
+import { IsBoolean, IsIn, IsNumber, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
 import { BD_DISTRICTS } from '../../common/constants/bd-locations.js';
 import { PaginationQueryDto } from '../../common/dtos/pagination-query.dto.js';
 import { trim } from '../../common/transformers/trim.transformer.js';
+
+export const PRODUCT_SORTS = ['newest', 'price_asc', 'price_desc', 'rating'] as const;
+export type ProductSort = (typeof PRODUCT_SORTS)[number];
 
 export class PublicProductsQueryDto extends PaginationQueryDto {
   @IsOptional()
@@ -41,8 +44,12 @@ export class PublicProductsQueryDto extends PaginationQueryDto {
   inStock?: boolean;
 
   @IsOptional()
-  @IsIn(['newest', 'price_asc', 'price_desc'], {
-    message: 'sort must be one of newest, price_asc, price_desc',
-  })
-  sort?: 'newest' | 'price_asc' | 'price_desc';
+  @IsIn(PRODUCT_SORTS, { message: `sort must be one of ${PRODUCT_SORTS.join(', ')}` })
+  sort?: ProductSort;
+}
+
+export class FarmerProductsQueryDto extends PaginationQueryDto {
+  @IsOptional()
+  @IsIn(PRODUCT_SORTS, { message: `sort must be one of ${PRODUCT_SORTS.join(', ')}` })
+  sort?: ProductSort;
 }

@@ -1,4 +1,5 @@
-import { Body, Controller,Delete,Get, Param, ParseUUIDPipe,Patch,Post, UseGuards,} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { IsOptional, IsUUID } from 'class-validator';
 import { JwtGuard } from '../auth/jwtGuard.guard.js';
 import { Roles } from '../auth/roles/roles/roles.decorator.js';
 import { RolesGuard } from '../auth/roles/roles/roles.guard.js';
@@ -8,6 +9,12 @@ import { CartService } from './cart.service.js';
 import { AddCartItemDto } from './dtos/add-cart-item.dto.js';
 import { UpdateCartItemDto } from './dtos/update-cart-item.dto.js';
 
+export class CartQueryDto {
+  @IsOptional()
+  @IsUUID()
+  addressId?: string;
+}
+
 @Controller('cart')
 @UseGuards(JwtGuard, RolesGuard)
 @Roles(Role.BUYER)
@@ -15,8 +22,8 @@ export class CartController {
   constructor(private readonly cartService: CartService) {}
 
   @Get()
-  async getCart(@CurrentUser('id') userId: string) {
-    return await this.cartService.getCart(userId);
+  async getCart(@CurrentUser('id') userId: string, @Query() query: CartQueryDto) {
+    return await this.cartService.getCart(userId, query.addressId);
   }
 
   @Post('items')

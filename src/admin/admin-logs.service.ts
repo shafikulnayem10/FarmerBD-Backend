@@ -5,7 +5,7 @@ import { AdminActionLog } from './entities/admin-action-log.entity.js';
 
 @Injectable()
 export class AdminLogsService {
-  
+  /** Written with the caller's manager so the audit row commits with the change. */
   async log(
     manager: EntityManager,
     adminId: string,
@@ -14,13 +14,12 @@ export class AdminLogsService {
     resourceId: string,
     reason?: string | null,
   ) {
-    const log = manager.create(AdminActionLog, {
+    await manager.insert(AdminActionLog, {
       adminId,
       action,
       resourceType,
       resourceId,
       reason: reason ?? null,
     });
-    await manager.save(log);
   }
 }

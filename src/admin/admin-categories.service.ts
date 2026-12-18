@@ -1,6 +1,9 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException,} from '@nestjs/common';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import type { Cache } from 'cache-manager';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Not, Raw, Repository } from 'typeorm';
+import { CATEGORY_CACHE_KEY } from '../categories/categories.service.js';
 import { Category } from '../categories/entities/category.entity.js';
 import { AdminAction } from '../common/enums/admin-action.enum.js';
 import { Product } from '../products/entities/product.entity.js';
@@ -15,6 +18,7 @@ export class AdminCategoriesService {
     private readonly categoryRepo: Repository<Category>,
     private readonly dataSource: DataSource,
     private readonly adminLogsService: AdminLogsService,
+    @Inject(CACHE_MANAGER) private readonly cache: Cache,
   ) {}
 
   async getAll() {
@@ -22,7 +26,7 @@ export class AdminCategoriesService {
   }
 
   async create(adminId: string, dto: CreateCategoryDto) {
-    return await this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(async (manager) => {
       const slug = this.toSlug(dto.name);
       await this.checkUnique(manager, dto.name, slug);
 
@@ -39,10 +43,13 @@ export class AdminCategoriesService {
       );
       return category;
     });
+    // Public category list is cached for 1h: clear it after the change commits.
+    await this.cache.del(CATEGORY_CACHE_KEY);
+    return result;
   }
 
   async update(adminId: string, categoryId: string, dto: UpdateCategoryDto) {
-    return await this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(async (manager) => {
       const category = await this.findCategory(manager, categoryId);
       const changes: string[] = [];
 
@@ -73,11 +80,14 @@ export class AdminCategoriesService {
       );
       return saved;
     });
+    // Public category list is cached for 1h: clear it after the change commits.
+    await this.cache.del(CATEGORY_CACHE_KEY);
+    return result;
   }
 
  
   async delete(adminId: string, categoryId: string) {
-    return await this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(async (manager) => {
       const category = await this.findCategory(manager, categoryId);
 
       const used = await manager.count(Product, {
@@ -101,6 +111,9 @@ export class AdminCategoriesService {
       );
       return { message: 'Category deleted successfully' };
     });
+    // Public category list is cached for 1h: clear it after the change commits.
+    await this.cache.del(CATEGORY_CACHE_KEY);
+    return result;
   }
 
   private async findCategory(manager: EntityManager, categoryId: string) {

@@ -1,4 +1,12 @@
-import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn,} from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import type { Relation } from 'typeorm';
 import { StockChangeReason } from '../../common/enums/stock-change-reason.enum.js';
 import { numericTransformer } from '../../common/transformers/numeric.transformer.js';
@@ -45,6 +53,13 @@ export class StockAdjustment {
 
   @Column({ type: 'enum', enum: StockChangeReason })
   reason!: StockChangeReason;
+
+  /** What caused the change, e.g. ORDER + order id, or CHECKOUT_GROUP. */
+  @Column({ name: 'reference_type', type: 'varchar', length: 30, nullable: true })
+  referenceType!: string | null;
+
+  @Column({ name: 'reference_id', type: 'uuid', nullable: true })
+  referenceId!: string | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;

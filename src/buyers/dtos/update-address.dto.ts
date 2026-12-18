@@ -1,8 +1,9 @@
 import { Transform } from 'class-transformer';
-import {IsBoolean,IsIn, IsNotEmpty,IsOptional,IsString,Matches,MaxLength,} from 'class-validator';
+import {IsBoolean,IsIn, IsNotEmpty,IsOptional,IsString,MaxLength,} from 'class-validator';
 import {BD_DISTRICTS,BD_DIVISIONS,} from '../../common/constants/bd-locations.js';
 
 import { trim } from '../../common/transformers/trim.transformer.js';
+import { BdPhone } from '../../common/validators/phone.decorator.js';
 
 export class UpdateAddressDto {
   @IsOptional()
@@ -18,15 +19,9 @@ export class UpdateAddressDto {
   @IsNotEmpty()
   @MaxLength(100)
   recipientName?: string;
-
-   @Transform(({ value }: { value: unknown }) =>
-   typeof value === 'string' ? value.trim() : value,
-   )
-   @IsOptional()
-   @IsString()
-   @IsNotEmpty()
-   
-   phone!: string;
+  @IsOptional()
+  @BdPhone()
+  phone?: string;
 
   @IsOptional()
   @IsIn(BD_DIVISIONS, { message: 'division must be a valid Bangladesh division' })

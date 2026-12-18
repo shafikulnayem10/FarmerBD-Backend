@@ -59,3 +59,13 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 docs/Project_Demonstration/*.mp4
 
 docs/Project_Demonstration/*.mp4
+
+# Test coverage HTML/lcov (regenerate with npm run test:all); the summary is kept
+/docs/testing/coverage/*
+!/docs/testing/coverage/coverage-summary.json
+
+# local AI/tool files
+CLAUDE.md
+.claude/
+.github/modernize/
+docs/KAJER_OGROGOTI.md

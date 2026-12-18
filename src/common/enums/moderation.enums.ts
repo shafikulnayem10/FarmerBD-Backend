@@ -1,0 +1,31 @@
+export enum ModerationStatus {
+  VISIBLE = 'VISIBLE',
+  BLOCKED = 'BLOCKED',
+}
+
+export enum ReviewStatus {
+  VISIBLE = 'VISIBLE',
+  HIDDEN = 'HIDDEN',
+}
+
+export enum ProductReportReason {
+  INCORRECT_INFO = 'INCORRECT_INFO',
+  MISLEADING_PRICE = 'MISLEADING_PRICE',
+  FAKE_OR_DUPLICATE = 'FAKE_OR_DUPLICATE',
+  SUSPICIOUS_SELLER = 'SUSPICIOUS_SELLER',
+  INAPPROPRIATE_CONTENT = 'INAPPROPRIATE_CONTENT',
+  QUALITY_CONCERN = 'QUALITY_CONCERN',
+  OTHER = 'OTHER',
+}
+
+export enum ProductReportStatus {
+  PENDING = 'PENDING',
+  UNDER_REVIEW = 'UNDER_REVIEW',
+  RESOLVED = 'RESOLVED',
+  REJECTED = 'REJECTED',
+}
+
+export enum ProductReportAction {
+  NONE = 'NONE',
+  PRODUCT_BLOCKED = 'PRODUCT_BLOCKED',
+}

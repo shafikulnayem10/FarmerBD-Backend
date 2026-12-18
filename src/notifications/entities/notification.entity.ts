@@ -3,7 +3,8 @@ import type { Relation } from 'typeorm';
 import { Users } from '../../users/entities/users.entity.js';
 
 @Entity('notifications')
-@Index(['userId', 'isRead'])
+@Index('IDX_notifications_user_created', ['userId', 'createdAt'])
+@Index('IDX_notifications_user_unread', ['userId'], { where: '"is_read" = false' })
 export class Notification {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

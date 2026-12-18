@@ -5,6 +5,7 @@ import { DeliveriesModule } from '../deliveries/deliveries.module.js';
 import { FarmerProfile } from '../farmers/entities/farmer-profile.entity.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { Order } from '../orders/entities/order.entity.js';
+import { OrdersModule } from '../orders/orders.module.js';
 import { PricingModule } from '../pricing/pricing.module.js';
 import { Product } from '../products/entities/product.entity.js';
 import { StockAdjustment } from '../products/entities/stock-adjustment.entity.js';
@@ -16,7 +17,6 @@ import { AdminCategoriesController } from './admin-categories.controller.js';
 import { AdminCategoriesService } from './admin-categories.service.js';
 import { AdminFarmersController } from './admin-farmers.controller.js';
 import { AdminFarmersService } from './admin-farmers.service.js';
-import { AdminLogsService } from './admin-logs.service.js';
 import { AdminOrdersController } from './admin-orders.controller.js';
 import { AdminOrdersService } from './admin-orders.service.js';
 import { AdminPricingController } from './admin-pricing.controller.js';
@@ -47,6 +47,7 @@ import { AdminActionLog } from './entities/admin-action-log.entity.js';
     NotificationsModule,
     TransportersModule,
     DeliveriesModule,
+    OrdersModule,
   ],
   controllers: [
     AdminUsersController,
@@ -59,7 +60,6 @@ import { AdminActionLog } from './entities/admin-action-log.entity.js';
   ],
   providers: [
     AdminSeedService,
-    AdminLogsService,
     AdminUsersService,
     AdminFarmersService,
     AdminTransportersService,

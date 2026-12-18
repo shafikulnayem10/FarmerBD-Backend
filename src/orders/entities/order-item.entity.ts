@@ -1,4 +1,4 @@
-import {Column,Entity,Index,JoinColumn,ManyToOne,PrimaryGeneratedColumn,} from 'typeorm';
+import {Check,Column,Entity,Index,JoinColumn,ManyToOne,PrimaryGeneratedColumn,} from 'typeorm';
 import type { Relation } from 'typeorm';
 import { ProductUnit } from '../../common/enums/product-unit.enum.js';
 import { numericTransformer } from '../../common/transformers/numeric.transformer.js';
@@ -7,6 +7,9 @@ import { Order } from './order.entity.js';
 
 @Entity('order_items')
 @Index(['orderId'])
+@Index('IDX_order_items_product', ['productId'])
+@Check('"quantity" > 0')
+@Check('"line_total" >= 0')
 export class OrderItem {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

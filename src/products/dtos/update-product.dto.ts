@@ -28,7 +28,7 @@ export class UpdateProductDto {
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)
-  @Max(100000)
+  @Max(1000000)
   pricePerUnit?: number;
 
   @IsOptional()
@@ -36,6 +36,12 @@ export class UpdateProductDto {
   @Min(0.001)
   @Max(1000000)
   minOrderQuantity?: number;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0)
+  @Max(1000000)
+  lowStockThreshold?: number | null;
 
   @IsOptional()
   @IsDateString()

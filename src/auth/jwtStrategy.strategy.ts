@@ -11,6 +11,8 @@ interface JwtPayload {
   id: string;
   email: string;
   role: Role;
+  /** users.token_version at issue time; absent in tokens issued before logout existed (treated as 0). */
+  tv?: number;
 }
 
 @Injectable()
@@ -34,6 +36,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     }
     if (user.status !== UserStatus.ACTIVE) {
       throw new ForbiddenException('Account is suspended');
+    }
+    if ((payload.tv ?? 0) !== (user.tokenVersion ?? 0)) {
+      throw new UnauthorizedException('Session has ended. Please log in again.');
     }
     return { id: user.id, email: user.email, role: user.role };
   }

@@ -40,6 +40,7 @@ export class UsersService {
         phone: true,
         role: true,
         status: true,
+        tokenVersion: true,
         password: true,
       },
     });
@@ -55,6 +56,14 @@ export class UsersService {
   async updatePassword(id: string, hashedPassword: string): Promise<void> {
     await this.userRepo.update(id, { password: hashedPassword });
   }
+
+  /** Invalidates every token issued so far; returns the new version. */
+  async bumpTokenVersion(id: string): Promise<number> {
+    await this.userRepo.increment({ id }, 'tokenVersion', 1);
+    const user = await this.userRepo.findOne({ where: { id }, select: { id: true, tokenVersion: true } });
+    return user?.tokenVersion ?? 0;
+  }
+
     async updatePhone(id: string, phone: string): Promise<void> {
     const existing = await this.userRepo.findOne({ where: { phone } });
     if (existing && existing.id !== id) {

@@ -1,0 +1,15 @@
+flowchart TD
+  V[Visitor] -->|browse| CAT["Catalog / product / farmer page"]
+  V -->|register| ROLE{Role}
+  ROLE -->|FARMER| F1[Complete farm profile] --> F2[Admin verifies] --> F3[Create + publish products]
+  ROLE -->|BUYER| B1[Add address] --> B2["Cart: fee quoted per farmer"] --> B3{Pay}
+  ROLE -->|TRANSPORTER| T1[Vehicle profile] --> T2[Admin verifies] --> T3[Set AVAILABLE]
+  B3 -->|COD| O1[Orders PENDING]
+  B3 -->|Stripe| P1[Gateway] -->|validated| O1
+  O1 --> FA[Farmer accepts → preparing → ready]
+  FA --> J[Job visible to transporters in district]
+  T3 --> J
+  J --> CL[Transporter claims or admin assigns] --> D1[Picked up → in transit → delivered]
+  D1 --> C[Buyer confirms or 72 h] --> R[Buyer reviews]
+  F3 --> AN[Farmer analytics; Premium unlocks more]
+  AN -->|upgrade| SUB[Subscription payment via Stripe]

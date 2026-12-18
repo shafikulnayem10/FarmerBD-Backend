@@ -13,6 +13,25 @@ Built for the course **CSC4161 - Advance Programming in Web Technology** and dem
 
 ---
 
+## Stage 3 update (read this first)
+
+The backend now implements the full Stage 2 architecture (payments, subscriptions, delivery workflow, analytics, ERP
+reports, chatbot, moderation, reviews, wishlist, migrations). Where this README's older sections disagree, these files win:
+
+- [docs/PROJECT_PROGRESS.md](docs/PROJECT_PROGRESS.md) - **start here**: status, blockers, owner actions, links to every document
+- [docs/FRONTEND_HANDOFF.md](docs/FRONTEND_HANDOFF.md) - everything the frontend team needs
+- [docs/testing/AUTOMATED_TEST_REPORT.md](docs/testing/AUTOMATED_TEST_REPORT.md) - latest test results and coverage
+- Swagger UI at `/api/docs` (OpenAPI JSON at `/api/docs-json`, committed copy `docs/openapi.json`)
+- [docs/STAGE3_IMPLEMENTATION_REPORT.md](docs/STAGE3_IMPLEMENTATION_REPORT.md) - what was built, decisions, deviations, test results
+- [docs/API.md](docs/API.md) - conventions, key flows and all 162 operations
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) - migrations, required admin steps, Neon reset procedure, Render, credentials
+- [.env.example](.env.example) - every environment variable (placeholders only)
+- [docs/Project_API_Testing/FarmerBD_Stage3_API.postman_collection.json](docs/Project_API_Testing/FarmerBD_Stage3_API.postman_collection.json) - import into Thunder Client or Postman
+
+Schema changes now go through migrations only (`npm run migration:run`); `synchronize` is off.
+
+---
+
 ## Table of Contents
 
 1. [Features](#features)
@@ -268,7 +287,15 @@ On start-up the app seeds:
 npm run start:dev      # development with auto reload
 npm run build          # compile to dist/
 npm run start:prod     # run the compiled build (node dist/main)
+npm run migration:run  # apply pending migrations
+npm run db:verify      # read-only: pending migrations + schema drift
+npm test               # unit tests (no database)
+npm run test:all       # every test + coverage; needs TEST_DATABASE_URL = a LOCAL database named *test*
+npm run lint           # oxlint (type-aware)
+npm run docs:api       # regenerate the endpoint inventory from docs/openapi.json
 ```
+
+Test details: [docs/06-project-plan/TESTING_STRATEGY.md](docs/06-project-plan/TESTING_STRATEGY.md).
 
 ---
 

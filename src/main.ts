@@ -1,40 +1,23 @@
-import { Logger, ValidationPipe } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
-import helmet from 'helmet';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
-import { TimingInterceptor } from './common/interceptors/timing.interceptor.js';
+import { configureApp } from './app.setup.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-  const configService = app.get(ConfigService);
-
-  app.setGlobalPrefix('api');
-
-  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-
-  app.enableCors({
-    origin: configService.get<string>('FRONTEND_URL'),
-    credentials: true,
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    // Stripe webhooks are verified against the exact raw request body.
+    rawBody: true,
   });
+  configureApp(app);
 
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    }),
-  );
-  app.useGlobalInterceptors(new TimingInterceptor());
-
-
-  app.getHttpAdapter().get('/', (_req: unknown, res: { redirect: (url: string) => void }) => {
-      res.redirect('/api');
-    });
+  const configService = app.get(ConfigService);
+  app.enableShutdownHooks();
 
   const port = configService.get<number>('PORT', 3000);
   await app.listen(port);
-  Logger.log(`API running on http://localhost:${port}/api`, 'Bootstrap');
+  Logger.log(`API running on port ${port} under /api`, 'Bootstrap');
 }
 
 void bootstrap();

@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query, UseGuards,} from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { MarkRefundedDto } from '../payments/dtos/admin-payments.dto.js';
 import { JwtGuard } from '../auth/jwtGuard.guard.js';
 import { Roles } from '../auth/roles/roles/roles.decorator.js';
 import { RolesGuard } from '../auth/roles/roles/roles.guard.js';
@@ -21,8 +22,17 @@ export class AdminOrdersController {
   }
 
   @Get(':id')
-  async getOrder(@Param('id', ParseUUIDPipe) id: string) {
-    return await this.adminOrdersService.getOrderById(id);
+  async getOrder(@CurrentUser('id') adminId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return await this.adminOrdersService.getOrderById(adminId, id);
+  }
+
+  @Post(':id/refund')
+  async markRefunded(
+    @CurrentUser('id') adminId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MarkRefundedDto,
+  ) {
+    return await this.adminOrdersService.markOrderRefunded(adminId, id, dto.refundRef);
   }
 
   @Patch(':id/assign-transporter')

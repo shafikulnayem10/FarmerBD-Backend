@@ -1,0 +1,29 @@
+sequenceDiagram
+  autonumber
+  participant B as Buyer browser
+  participant API as FarmerBD API
+  participant DB as PostgreSQL
+  participant S as Stripe (test mode)
+  B->>API: POST /api/orders/checkout {paymentMethod: STRIPE}
+  API->>DB: lock products, reserve stock, create checkout group + orders (PAYMENT_PENDING) + payment (INITIATED)
+  API->>S: POST /v1/checkout/sessions (BDT in poisha, client_reference_id = tran_id)
+  S-->>API: session id + hosted page url
+  API-->>B: 201 {checkoutGroup, orders, payment.gatewayUrl}
+  B->>S: pay on the Stripe page
+  par browser redirect
+    S->>B: redirect to API return URL
+    B->>API: GET /api/payments/stripe/return?tran_id=..&session_id=..
+  and server-to-server
+    S->>API: POST /api/payments/stripe/webhook (signed, checkout.session.completed)
+  end
+  API->>S: GET /v1/checkout/sessions/:id (server-side check, never the posted claim)
+  S-->>API: payment_status, amount_total, currency, client_reference_id
+  alt paid, same tran_id, amount + BDT match
+    API->>DB: payment SUCCESS, orders PENDING, paymentStatus PAID (once, row-locked)
+  else amount mismatch
+    API->>DB: attempt FAILED (AMOUNT_MISMATCH), refund flagged, admin notified
+  else expired / async failed webhook
+    API->>DB: this attempt FAILED, checkout group stays PENDING (buyer may retry: POST /api/checkout-groups/:id/pay)
+  end
+  API-->>B: 303 redirect to FRONTEND_URL/payment/result?group=<groupNumber>
+  Note over API,DB: Unpaid after PAYMENT_EXPIRY_MINUTES (30) → payment EXPIRED, orders CANCELLED, stock released (job + lazy check)
