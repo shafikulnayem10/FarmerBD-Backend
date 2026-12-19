@@ -1,34 +1,16 @@
 # FarmerBD Backend
 
-FarmerBD is a Smart Agri Supply Chain Platform. Farmers list their crops, buyers order them directly, and an admin manages the platform. This repository contains the **backend REST API only**.
+FarmerBD is a Smart Agri Supply Chain Platform. Farmers list their crops, buyers order them directly, independent transporters deliver, and an admin manages and moderates the platform. This repository contains the **backend REST API only**.
 
-Built for the course **CSC4161 - Advance Programming in Web Technology** and demonstrated through an API client (Thunder Client / Postman).
+Built for the course **CSC4161 - Advance Programming in Web Technology** and demonstrated through an API client (Thunder Client / Postman) and Swagger UI.
 
 | Resource | Link |
 |---|---|
 | Live backend (API base URL) | https://farmerbd-backend.onrender.com/api |
+| Swagger UI (live) | https://farmerbd-backend.onrender.com/api/docs |
 | GitHub repository | https://github.com/shafikulnayem10/FarmerBD-Backend |
 
-> **Note on cold starts:** The backend runs on Render's free tier and spins down after 15 minutes of inactivity. The first request after a pause can take around a minute. Open `/api` once before testing or a demo to wake the service up.
-
----
-
-## Stage 3 update (read this first)
-
-The backend now implements the full Stage 2 architecture (payments, subscriptions, delivery workflow, analytics, ERP
-reports, chatbot, moderation, reviews, wishlist, migrations). Where this README's older sections disagree, these files win:
-
-- [docs/PROJECT_PROGRESS.md](docs/PROJECT_PROGRESS.md) - **start here**: status, blockers, owner actions, links to every document
-- [docs/FRONTEND_HANDOFF.md](docs/FRONTEND_HANDOFF.md) - everything the frontend team needs
-- [docs/testing/AUTOMATED_TEST_REPORT.md](docs/testing/AUTOMATED_TEST_REPORT.md) - latest test results and coverage
-- Swagger UI at `/api/docs` (OpenAPI JSON at `/api/docs-json`, committed copy `docs/openapi.json`)
-- [docs/STAGE3_IMPLEMENTATION_REPORT.md](docs/STAGE3_IMPLEMENTATION_REPORT.md) - what was built, decisions, deviations, test results
-- [docs/API.md](docs/API.md) - conventions, key flows and all 162 operations
-- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) - migrations, required admin steps, Neon reset procedure, Render, credentials
-- [.env.example](.env.example) - every environment variable (placeholders only)
-- [docs/Project_API_Testing/FarmerBD_Stage3_API.postman_collection.json](docs/Project_API_Testing/FarmerBD_Stage3_API.postman_collection.json) - import into Thunder Client or Postman
-
-Schema changes now go through migrations only (`npm run migration:run`); `synchronize` is off.
+> **Note on cold starts:** The backend runs on Render's free tier and spins down after 15 minutes of inactivity. The first request after a pause can take around a minute. Open `/api/health` once before testing or a demo to wake the service up.
 
 ---
 
@@ -38,15 +20,16 @@ Schema changes now go through migrations only (`npm run migration:run`); `synchr
 2. [Tech Stack](#tech-stack)
 3. [Architecture Overview](#architecture-overview)
 4. [Folder Structure](#folder-structure)
-5. [Data Model (ER Diagram)](#data-model-er-diagram)
+5. [Data Model](#data-model)
 6. [Local Setup](#local-setup)
 7. [Environment Variables](#environment-variables)
 8. [API Documentation](#api-documentation)
-9. [Testing with Thunder Client](#testing-with-thunder-client)
+9. [Testing](#testing)
 10. [Core Logic and Design Decisions](#core-logic-and-design-decisions)
 11. [Assumptions and Limitations](#assumptions-and-limitations)
 12. [Problems Faced and Solutions](#problems-faced-and-solutions)
 13. [Deployment](#deployment)
+14. [Documentation Index](#documentation-index)
 
 ---
 
@@ -55,51 +38,65 @@ Schema changes now go through migrations only (`npm run migration:run`); `synchr
 ### Authentication and Roles
 
 - Register and login with JWT. Passwords are hashed with bcrypt.
+- Logout and password change end all existing sessions of the user (token version).
 - Role-based route protection using `JwtGuard`, `RolesGuard` and the `@Roles` decorator.
 - Suspended accounts receive `403`.
-- Roles: `FARMER`, `BUYER`, `ADMIN`, `TRANSPORTER`.
+- Exactly four roles: `FARMER`, `BUYER`, `TRANSPORTER`, `ADMIN`. The first Admin is seeded from environment variables and an Admin cannot self-register.
 
 | Role | What it can do |
 |---|---|
-| FARMER | Manage own profile and products, handle incoming orders |
-| BUYER | Manage profile and delivery addresses, browse products, use the cart, place and track orders |
-| ADMIN | Manage categories, farmer verification, product moderation, users, orders, transporters and delivery pricing. The first Admin is seeded from environment variables |
-| TRANSPORTER | Can register and log in and is managed by the Admin. A Transporter self-service API is not implemented yet |
+| FARMER | Manage own profile, products, images and stock; handle incoming orders; buy Premium; view analytics and reports |
+| BUYER | Manage profile and addresses; browse and compare products; cart; checkout (Cash on Delivery or Stripe); track and cancel orders; reviews and wishlist |
+| TRANSPORTER | Set availability, see available delivery jobs, claim a job, update delivery status, view earnings |
+| ADMIN | Verify farmers and transporters; moderate products and reviews; manage users, categories, fuel price, delivery settings and subscription plans; handle orders, deliveries and payments; platform analytics and reports |
 
-### Farmer
+### Catalog
 
-- Farm profile (farm name, division, district, upazila, farm size, primary crops, bio).
-- Product CRUD with soft delete, stock updates and a `DRAFT` / `ACTIVE` / `ARCHIVED` status.
-- Publish rule: a product can be made `ACTIVE` only when the farmer has a farm name and district and the stock is above 0.
-- Incoming order list with filters, then accept, reject and move the order through the status flow.
+- Public product catalog with search, filters, sorting, comparison and related products.
+- Only products of **verified** farmers are public. A farmer's phone and address are never public.
+- Products start as `DRAFT`; the farmer publishes them. Images are uploaded to Cloudinary (JPEG/PNG/WebP, up to 5 per product).
 
-### Buyer
+### Cart, Delivery Fee and Checkout
 
-- Buyer profile and multiple delivery addresses (one default).
-- Public product catalog with search, filters, sorting and a price comparison against similar listings.
-- Cart grouped by farmer, with the delivery fee calculated by the server.
-- Checkout creates **one order per farmer** in a single database transaction.
-- Order history, cancel (only while `PENDING`) and delivery confirmation.
+- Cart grouped by farmer. One shared `PricingService` calculates the delivery fee everywhere (cart, checkout, delivery).
+- The fee depends on distance and the current diesel price set by the Admin. If no diesel price exists, the fee is not shown and checkout returns `409` (no invented price).
+- One checkout creates **one order per farmer** inside one database transaction, grouped under one checkout group (one payment).
+- Payment methods: **Cash on Delivery** and **Stripe Checkout (test mode only)**. SSLCommerz code is kept behind `PAYMENT_PROVIDER=sslcommerz`.
 
-### Order Lifecycle
+### Orders and Delivery
 
 ```text
-PENDING -> ACCEPTED -> PREPARING -> READY_FOR_PICKUP -> DELIVERED -> COMPLETED
-   |
-   +-> REJECTED   (by the farmer)
-   +-> CANCELLED  (by the buyer)
+PAYMENT_PENDING -> PENDING -> ACCEPTED -> PREPARING -> READY_FOR_PICKUP -> IN_TRANSIT -> DELIVERED -> COMPLETED
+                      |
+                      +-> REJECTED   (by the farmer)
+                      +-> CANCELLED  (by the buyer, admin, or payment expiry)
 ```
 
-- The Farmer moves an order up to `DELIVERED`. The Buyer confirms delivery to reach `COMPLETED`.
-- Payment is Cash on Delivery.
+- Order status changes go through one service only; the full timeline is stored.
+- Admin can assign a transporter, or a transporter can claim a ready job (two simultaneous claims: one gets `409`).
+- Delivered orders become `COMPLETED` automatically after 72 hours if the buyer does not confirm.
 - Reject and cancel restore the reserved stock inside a transaction.
 
-### Platform
+### Payments (Stripe test mode)
 
-- Pagination on every list endpoint.
-- Request id middleware, request logger middleware and a response time interceptor (`X-Response-Time` header).
-- Rate limiting and security headers.
-- Environment validation with Joi at start-up.
+- Stripe Checkout hosted page; amounts in BDT.
+- The server never trusts the browser redirect or the webhook body alone. It re-reads the session from Stripe and checks payment status, transaction id, amount and currency.
+- Webhook signature verification, idempotent handling, expiry of unpaid checkouts after 30 minutes (stock is released).
+- A paid order that is cancelled becomes `REFUND_PENDING`. Refunds are only recorded; the admin refunds in the Stripe test dashboard.
+
+### Premium Subscription, Analytics and Reports
+
+- Plans: FREE, Premium monthly, Premium yearly (admin can change prices).
+- Farmer analytics: overview, inventory and reviews for everyone; sales, products, demand, price trends, seasonality and recommendations for Premium. All numbers come from SQL and fixed rules, with no AI.
+- Reports for farmer, buyer, transporter and admin in JSON and CSV (Bangladesh time).
+
+### Other
+
+- Review (verified purchase), wishlist, product reports, admin moderation with audit log.
+- In-app notifications.
+- Rule-based assistant chatbot with optional Groq (main) and Gemini (fallback); read-only tools per role.
+- Background jobs (payment expiry, subscription sweep, reminders, order auto-complete) with PostgreSQL advisory locks.
+- Request id, structured error envelope, rate limiting, security headers, Joi environment validation, Swagger/OpenAPI.
 
 ---
 
@@ -107,14 +104,19 @@ PENDING -> ACCEPTED -> PREPARING -> READY_FOR_PICKUP -> DELIVERED -> COMPLETED
 
 | Layer | Technology |
 |---|---|
-| Backend | NestJS, TypeScript (ESM), REST API |
-| Database | PostgreSQL, TypeORM |
+| Backend | NestJS 12, TypeScript (ESM), REST API |
+| Database | PostgreSQL, TypeORM, migrations |
 | Authentication | JWT (`@nestjs/jwt`, `passport-jwt`), bcrypt |
 | Validation | class-validator, class-transformer, Joi (environment) |
 | Security | `@nestjs/throttler`, `helmet` |
-| API Testing | Thunder Client (VS Code extension), manual testing |
-| Backend Hosting | Render (free web service) |
-| Database Hosting | Neon (free PostgreSQL) |
+| Payments | Stripe Checkout (test mode); SSLCommerz v4 optional |
+| Images | Cloudinary |
+| AI (optional) | Groq, Gemini |
+| API docs | Swagger UI / OpenAPI |
+| Testing | Vitest (unit, integration, e2e, security, contract) |
+| API client testing | Thunder Client / Postman |
+| Backend hosting | Render (free web service) |
+| Database hosting | Neon (free PostgreSQL) |
 
 ---
 
@@ -122,26 +124,31 @@ PENDING -> ACCEPTED -> PREPARING -> READY_FOR_PICKUP -> DELIVERED -> COMPLETED
 
 ```mermaid
 flowchart TB
-    A["API Client<br/>Thunder Client / Postman"]
+    A["Client<br/>Thunder Client / Postman / Frontend"]
     B["NestJS REST API<br/>Render"]
-    C["PostgreSQL Database<br/>Neon"]
+    C["PostgreSQL<br/>Neon"]
+    S["Stripe (test mode)"]
+    I["Cloudinary"]
+    L["Groq / Gemini (optional)"]
     M["Middleware<br/>request id, logger, helmet, throttler"]
-    G["Guards<br/>JwtGuard, RolesGuard"]
+    G["Guards<br/>JwtGuard, RolesGuard, PremiumGuard"]
     D["Controllers + DTO validation"]
     E["Services<br/>business rules, transactions"]
     F["TypeORM Repositories"]
 
     A -->|"HTTPS / JSON"| B
     B --> M --> G --> D --> E --> F --> C
+    E --> S
+    E --> I
+    E --> L
 ```
 
 ### Architecture Responsibilities
 
-- **Middleware and interceptor:** assign a request id, log requests and add the `X-Response-Time` header.
-- **Guards:** `JwtGuard` checks the token. `RolesGuard` checks `@Roles(...)`.
-- **Controllers:** handle routes and parameters. DTO classes validate the input.
-- **Services:** contain the business rules (publish rules, stock reservation, order status flow, delivery fee) and run database transactions.
-- **Repositories:** database access through TypeORM.
+- **Middleware and filters:** request id, logging, one success envelope and one error envelope for every response.
+- **Guards:** `JwtGuard` checks the token, `RolesGuard` checks `@Roles(...)`, `PremiumGuard` checks the farmer's subscription.
+- **Controllers:** routes and parameters; DTO classes validate the input.
+- **Services:** business rules (stock reservation, order lifecycle, pricing, payments) and database transactions.
 - **Global ValidationPipe:** `whitelist`, `forbidNonWhitelisted` and `transform` are enabled, so unknown fields are rejected.
 
 ---
@@ -150,71 +157,79 @@ flowchart TB
 
 ```text
 FarmerBD-Backend/
-│
 ├── .env.example
 ├── package.json
+├── docs/                 product, technical, flows, UI/UX, backend docs, tests, Postman collections
+├── scripts/              test runner, API inventory, doc path check
+├── test/                 e2e, security, contract and integration tests
 └── src/
-    ├── main.ts           app bootstrap (prefix, helmet, CORS, pipes, `/` redirect)
+    ├── main.ts           bootstrap (prefix, helmet, CORS, pipes, Swagger)
     ├── app.module.ts
-    │
     ├── admin/            admin controllers and services
-    ├── auth/             register, login, JWT strategy, guards, roles decorator
-    ├── buyer-orders/     checkout, buyer orders, cancel, confirm delivery
-    ├── buyers/           buyer profile and delivery addresses
+    ├── analytics/        rule-based farmer and platform analytics
+    ├── auth/             register, login, logout, JWT strategy, guards
+    ├── buyer-orders/     checkout and buyer orders
+    ├── buyers/           buyer profile and addresses
     ├── cart/             cart and cart items
-    ├── categories/       categories and default seed
-    ├── common/           enums, constants, DTOs, middleware, interceptor, transformers
+    ├── categories/       categories
+    ├── chatbot/          assistant, LLM providers, tool registry
+    ├── common/           enums, filters, interceptors, guards, utils
     ├── config/           environment validation (Joi)
-    ├── database/         TypeORM connection
-    ├── deliveries/       delivery records (managed by Admin)
+    ├── database/         TypeORM connection, migrations, db scripts
+    ├── deliveries/       delivery workflow
     ├── farmer-orders/    farmer order handling
     ├── farmers/          farmer profile
-    ├── notifications/    notification entity and service
-    ├── orders/           order and order item entities
-    ├── pricing/          fuel price and delivery settings
-    ├── products/         products, catalog, stock rules
-    ├── root/             root welcome endpoint (GET /api)
-    ├── transporters/     transporter profiles (managed by Admin)
-    └── users/            user entity and service
+    ├── health/           health and readiness checks
+    ├── jobs/             background jobs
+    ├── media/            Cloudinary image storage
+    ├── notifications/    in-app notifications
+    ├── orders/           order entities, lifecycle, timeline
+    ├── payments/         Stripe and SSLCommerz gateways, callbacks, admin payments
+    ├── pricing/          delivery fee formula, fuel price, settings
+    ├── product-reports/  buyer reports on products
+    ├── products/         products, catalog, images, moderation
+    ├── reports/          ERP reports (JSON and CSV)
+    ├── reviews/          reviews
+    ├── subscriptions/    plans, purchase, entitlement
+    ├── transporters/     transporter profile and jobs
+    ├── users/            user entity and service
+    └── wishlist/         wishlist
 ```
 
 ---
 
-## Data Model (ER Diagram)
+## Data Model
 
-The main relationships of the application are shown below. Only the key columns are listed.
+The database has **31 tables** created only by migrations. The full ER diagram and table design are generated from the migrated database:
+
+- [docs/02-technical/ER_DIAGRAM.md](docs/02-technical/ER_DIAGRAM.md)
+- [docs/02-technical/DATABASE_DESIGN.md](docs/02-technical/DATABASE_DESIGN.md)
+
+Main relationships in short:
 
 ```mermaid
 erDiagram
     USERS ||--o| FARMER_PROFILES : "has"
     USERS ||--o| BUYER_PROFILES : "has"
     USERS ||--o| TRANSPORTER_PROFILES : "has"
-    USERS ||--o{ PRODUCTS : "farmer sells"
+    FARMER_PROFILES ||--o{ PRODUCTS : "sells"
     CATEGORIES ||--o{ PRODUCTS : "groups"
-    PRODUCTS ||--o{ STOCK_ADJUSTMENTS : "logs"
-    USERS ||--o{ DELIVERY_ADDRESSES : "buyer saves"
-    USERS ||--o| CARTS : "buyer owns"
+    BUYER_PROFILES ||--o| CARTS : "owns"
     CARTS ||--o{ CART_ITEMS : "contains"
-    PRODUCTS ||--o{ CART_ITEMS : "added as"
-    USERS ||--o{ ORDERS : "buyer places"
+    CHECKOUT_GROUPS ||--|{ ORDERS : "groups"
     ORDERS ||--|{ ORDER_ITEMS : "contains"
-    PRODUCTS ||--o{ ORDER_ITEMS : "ordered as"
-    ORDERS ||--o| DELIVERIES : "delivered by"
+    ORDERS ||--o{ DELIVERIES : "delivered by"
+    CHECKOUT_GROUPS ||--o{ PAYMENT_TRANSACTIONS : "paid by"
+    USERS ||--o{ SUBSCRIPTIONS : "farmer buys"
 ```
-
-Other tables: `fuel_prices`, `delivery_settings`, `district_locations` (delivery pricing) and `notifications`.
-
-### Relationship Types
-
-- **One to many:** farmer to products, category to products, buyer to delivery addresses, order to order items.
-- **Many to many through link tables:** carts and products (`cart_items`), orders and products (`order_items`).
-- **One to one:** user to farmer profile, user to buyer profile, buyer to cart.
 
 ### Database Rules
 
+- Migrations only; `synchronize` is always off.
 - Products use **soft delete**, so old orders can still show the product.
 - Money and quantity columns use a numeric transformer so TypeORM returns numbers instead of strings.
 - Stock is changed only inside transactions that lock the product rows.
+- Delivery fee, distance and fuel price are saved as a snapshot on the order.
 
 ---
 
@@ -222,10 +237,9 @@ Other tables: `fuel_prices`, `delivery_settings`, `district_locations` (delivery
 
 ### Prerequisites
 
-- Node.js (current LTS, 22 recommended) and npm
-- PostgreSQL
+- Node.js 22 or newer and npm
+- PostgreSQL 14 or newer
 - Git
-- pgAdmin 4 (recommended)
 
 ### 1. Clone the Repository
 
@@ -234,93 +248,67 @@ git clone https://github.com/shafikulnayem10/FarmerBD-Backend.git
 cd FarmerBD-Backend
 ```
 
-### 2. Create the Database
+### 2. Create an Empty Database
 
-Create an empty PostgreSQL database named:
-
-```text
-FarmerBD_DB
-```
+Create an empty PostgreSQL database, for example `FarmerBD_DB`. Migration 0001 needs an **empty** database.
 
 ### 3. Environment File
 
-**Windows (PowerShell):**
+**Windows (PowerShell):** `copy .env.example .env`
+**Linux / macOS:** `cp .env.example .env`
 
-```powershell
-copy .env.example .env
-```
+Fill in the database values, a `JWT_SECRET` of at least 32 characters and the `ADMIN_*` values.
 
-**Linux / macOS:**
-
-```bash
-cp .env.example .env
-```
-
-Fill in your PostgreSQL password and a `JWT_SECRET` of at least 32 characters.
-
-### 4. Install and Run
+### 4. Install, Migrate, Run
 
 ```bash
 npm install
+npm run migration:run
 npm run start:dev
 ```
 
-The API runs at:
+The API runs at `http://localhost:3000/api`. Check `http://localhost:3000/api/health`. Swagger UI: `http://localhost:3000/api/docs`.
 
-```text
-http://localhost:3000/api
-```
+### 5. First Admin Steps
 
-### 5. Schema Management
-
-There are **no migrations**. TypeORM `synchronize` creates and updates the tables only when `NODE_ENV=development`.
-
-On start-up the app seeds:
-
-- 9 default categories
-- the delivery settings and district coordinates
-- the Admin account (only when no Admin exists and the `ADMIN_*` variables are set)
+1. On first start the Admin is created from `ADMIN_*` (only if no Admin exists).
+2. Log in as Admin and set the real diesel price: `POST /api/admin/fuel-prices` with `{ "fuelType": "DIESEL", "pricePerLiter": <price>, "effectiveFrom": "YYYY-MM-DD" }`. Without it no delivery fee can be calculated.
+3. Verify farmers and transporters (`PATCH /api/admin/farmers/:id/verification`, `PATCH /api/admin/transporters/:id/verification`) so their products and jobs become visible.
 
 ### Useful Scripts
 
 ```bash
-npm run start:dev      # development with auto reload
-npm run build          # compile to dist/
-npm run start:prod     # run the compiled build (node dist/main)
-npm run migration:run  # apply pending migrations
-npm run db:verify      # read-only: pending migrations + schema drift
-npm test               # unit tests (no database)
-npm run test:all       # every test + coverage; needs TEST_DATABASE_URL = a LOCAL database named *test*
-npm run lint           # oxlint (type-aware)
-npm run docs:api       # regenerate the endpoint inventory from docs/openapi.json
+npm run start:dev          # development with auto reload
+npm run build              # compile to dist/
+npm run start:prod         # run the compiled build
+npm run migration:run      # build + apply pending migrations
+npm run migration:show     # are migrations pending?
+npm run db:whoami          # read-only: which database am I connected to
+npm run db:verify          # read-only: pending migrations + schema drift
+npm test                   # unit tests (no database)
+npm run test:all           # every test + coverage (needs TEST_DATABASE_URL, see Testing)
+npm run lint               # oxlint (type-aware)
+npm run docs:api           # regenerate the endpoint inventory from docs/openapi.json
 ```
-
-Test details: [docs/06-project-plan/TESTING_STRATEGY.md](docs/06-project-plan/TESTING_STRATEGY.md).
 
 ---
 
 ## Environment Variables
 
-Copy `.env.example` to `.env`. Never commit the `.env` file.
+Copy `.env.example` to `.env`. **Never commit `.env`.** The full list with comments is in [.env.example](.env.example) and [docs/05-backend/ENVIRONMENT_VARIABLES.md](docs/05-backend/ENVIRONMENT_VARIABLES.md).
 
-| Variable | Example | Description |
+| Group | Variables | Notes |
 |---|---|---|
-| `NODE_ENV` | `development` | Tables are created automatically only when this is `development` |
-| `PORT` | `3000` | Server port (assigned automatically on Render) |
-| `FRONTEND_URL` | `http://localhost:5173` | Allowed origin for CORS. Must be a valid URL |
-| `DATABASE_HOST` | `localhost` | PostgreSQL host |
-| `DATABASE_PORT` | `5432` | PostgreSQL port |
-| `DATABASE_USERNAME` | `postgres` | PostgreSQL username |
-| `DATABASE_PASSWORD` | your password | PostgreSQL password |
-| `DATABASE_NAME` | `FarmerBD_DB` | PostgreSQL database name |
-| `JWT_SECRET` | 32+ characters | Secret used to sign tokens |
-| `JWT_EXPIRES_IN` | `3600` | Token lifetime in seconds |
-| `ADMIN_EMAIL` | `admin@example.com` | Optional. Used once to create the first Admin |
-| `ADMIN_PHONE` | `01700000000` | Optional. Needed together with the other ADMIN variables |
-| `ADMIN_PASSWORD` | your password | Optional |
-| `ADMIN_NAME` | `System Admin` | Optional |
+| App | `NODE_ENV`, `PORT`, `FRONTEND_URL`, `BACKEND_PUBLIC_URL` | `FRONTEND_URL` is the allowed CORS origin and the payment result redirect. `BACKEND_PUBLIC_URL` is this API's public URL |
+| Database | `DATABASE_URL` (Neon pooled), `DATABASE_MIGRATION_URL` (Neon direct), or `DATABASE_HOST/PORT/USERNAME/PASSWORD/NAME` | `DATABASE_SSL`, `DATABASE_POOL_MAX`, `DATABASE_QUERY_TIMEOUT_MS` are optional |
+| Auth | `JWT_SECRET` (32+ characters), `JWT_EXPIRES_IN` | |
+| First admin | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE`, `ADMIN_PASSWORD` | Used once to create the first Admin |
+| Payments | `PAYMENT_PROVIDER` (`stripe` or `sslcommerz`), `STRIPE_SECRET_KEY` (`sk_test_`), `STRIPE_WEBHOOK_SECRET` | Live Stripe keys are refused by the app |
+| Images | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | **Required** when `NODE_ENV=production` |
+| Chatbot (optional) | `CHAT_ENABLED`, `AI_PROVIDER`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `CHAT_DAILY_LIMIT` | Rule-based answers work without keys |
+| Tuning | `JOBS_ENABLED`, `THROTTLE_DISABLED`, `ORDER_AUTO_COMPLETE_HOURS`, `ANALYTICS_*` | Optional |
 
-> **Security:** `.env` is excluded through `.gitignore`. Only `.env.example` with placeholder values is committed.
+> **Security:** `.env` is excluded through `.gitignore`. Only `.env.example` with placeholder values is committed. Stripe keys are test mode only.
 
 ---
 
@@ -328,19 +316,19 @@ Copy `.env.example` to `.env`. Never commit the `.env` file.
 
 **Base URL**
 
-Production:
-
 ```text
-https://farmerbd-backend.onrender.com/api
+Production: https://farmerbd-backend.onrender.com/api
+Local:      http://localhost:3000/api
 ```
 
-Local:
+The complete reference is generated from the code:
 
-```text
-http://localhost:3000/api
-```
+- **Swagger UI:** `/api/docs` (JSON: `/api/docs-json`, committed copy: [docs/openapi.json](docs/openapi.json))
+- **All routes with access and fields:** [docs/05-backend/API_ENDPOINT_INVENTORY.md](docs/05-backend/API_ENDPOINT_INVENTORY.md)
+- **Conventions and key flows:** [docs/API.md](docs/API.md)
+- **Real request and response examples:** [docs/05-backend/API_REQUEST_RESPONSE_EXAMPLES.md](docs/05-backend/API_REQUEST_RESPONSE_EXAMPLES.md)
 
-All request and response bodies use JSON. Protected routes need:
+Protected routes need:
 
 ```text
 Authorization: Bearer <accessToken>
@@ -348,22 +336,11 @@ Authorization: Bearer <accessToken>
 
 ### Conventions
 
-- List responses: `{ "data": [...], "meta": { "page", "limit", "total", "totalPages" } }`. Defaults are `page=1`, `limit=10` (maximum 50).
+- Success: `{ "success": true, "data": ..., "meta"?: { "page", "limit", "total", "totalPages" } }`.
+- Error: `{ "success": false, "statusCode", "error", "message", "code"?, "details", "path", "requestId", "timestamp" }`. Use `code` for logic (for example `PREMIUM_REQUIRED`, `INSUFFICIENT_STOCK`, `INVALID_ORDER_TRANSITION`).
+- Pagination: `?page=1&limit=10` (maximum 50).
 - Unknown request fields are rejected with `400`.
-- Errors use the default NestJS shape.
-- Rate limits: 100 requests per minute globally, 5 per minute for login, 10 per minute for register.
-
-### Error Response Format
-
-```json
-{
-  "statusCode": 409,
-  "message": "Not enough stock for Tomato",
-  "error": "Conflict"
-}
-```
-
-For validation errors, `message` is an array describing each problem.
+- Rate limits: 100 requests per minute globally; login 5/min; register 10/min; checkout and payment 10/min; chat 10/min; reports 30/hour.
 
 ### Status Codes
 
@@ -371,146 +348,26 @@ For validation errors, `message` is an array describing each problem.
 |---|---|
 | 400 | Validation error |
 | 401 | Missing or invalid token |
-| 403 | Wrong role or suspended account |
+| 403 | Wrong role, suspended account, or `PREMIUM_REQUIRED` |
 | 404 | Not found, or not owned by the logged-in user |
 | 409 | Conflict: duplicate data, not enough stock, wrong order status |
 | 429 | Rate limit exceeded |
+| 502 / 503 | Payment gateway or AI provider unavailable or not configured |
 
-### Endpoint Summary
+### Endpoint Overview by Role
 
-#### Auth
-
-| Method | Endpoint | Access |
-|---|---|---|
-| POST | `/auth/register` | Public. Body: `fullName`, `email`, `phone`, `password`, `role` (`FARMER`, `BUYER` or `TRANSPORTER`) |
-| POST | `/auth/login` | Public. Body: `email`, `password` |
-| GET | `/auth/me` | Any logged-in user |
-
-#### Public
-
-| Method | Endpoint | Note |
-|---|---|---|
-| GET | `/` | Redirects to `/api` |
-| GET | `/api` | Welcome message and API status (see below) |
-| GET | `/categories` | List active categories |
-| GET | `/products` | Query: `search`, `categoryId`, `minPrice`, `maxPrice`, `district`, `inStock`, `sort` (`newest`, `price_asc`, `price_desc`), `page`, `limit` |
-| GET | `/products/:id` | Product detail with farmer card and price comparison |
-| GET | `/fuel-prices/current` | Current diesel price set by the Admin |
-
-#### Farmer
-
-| Method | Endpoint | Note |
-|---|---|---|
-| GET | `/farmers/me` | Own profile and verification status |
-| PATCH | `/farmers/me` | Body: `farmName`, `division`, `district`, `upazila`, `addressLine`, `farmSizeAcres`, `primaryCrops`, `bio` |
-| POST | `/products` | Create a product (starts as `DRAFT`) |
-| GET | `/farmers/me/products` | Own products. Query: `status`, `search`, `page`, `limit` |
-| GET | `/farmers/me/products/:id` | One own product |
-| PATCH | `/products/:id` | Update details and price |
-| PATCH | `/products/:id/stock` | Body: `availableQuantity` |
-| PATCH | `/products/:id/status` | Body: `status` (`DRAFT`, `ACTIVE`, `ARCHIVED`) |
-| DELETE | `/products/:id` | Soft delete |
-| GET | `/farmers/me/orders` | Incoming orders. Query: `status`, `from`, `to`, `page`, `limit` |
-| PATCH | `/orders/:id/accept` | Accept a pending order |
-| PATCH | `/orders/:id/reject` | Body: `reason`. Restores stock |
-| PATCH | `/orders/:id/status` | Body: `status` (`PREPARING`, `READY_FOR_PICKUP`, `DELIVERED`), in this order only |
-
-#### Buyer
-
-| Method | Endpoint | Note |
-|---|---|---|
-| GET | `/buyers/me` | Own profile |
-| PATCH | `/buyers/me` | Body: `buyerType`, `businessName` |
-| GET | `/buyers/me/addresses` | List delivery addresses |
-| POST | `/buyers/me/addresses` | Body: `label`, `recipientName`, `phone`, `division`, `district`, `upazila`, `addressLine`, `isDefault` |
-| PATCH | `/buyers/me/addresses/:id` | Update an address or make it the default |
-| DELETE | `/buyers/me/addresses/:id` | Delete an address |
-| GET | `/cart` | Cart grouped by farmer with subtotals, delivery fees and total |
-| POST | `/cart/items` | Body: `productId`, `quantity` |
-| PATCH | `/cart/items/:itemId` | Body: `quantity` |
-| DELETE | `/cart/items/:itemId` | Remove an item |
-| DELETE | `/cart` | Clear the cart |
-| POST | `/orders/checkout` | Body: `addressId`, `note`. One order per farmer, in one transaction |
-| GET | `/buyers/me/orders` | Own orders. Query: `status`, `from`, `to`, `page`, `limit` |
-| PATCH | `/orders/:id/cancel` | Body: `reason`. Only `PENDING` orders. Restores stock |
-| PATCH | `/orders/:id/confirm-delivery` | `DELIVERED` to `COMPLETED` |
-
-#### Shared (Buyer or Farmer who owns the order)
-
-| Method | Endpoint | Note |
-|---|---|---|
-| GET | `/orders/:id` | Order detail with items |
-
-#### Admin
-
-| Method | Endpoint |
+| Area | Main endpoints |
 |---|---|
-| GET | `/admin/dashboard` |
-| GET | `/admin/users` |
-| PATCH | `/admin/users/:id/status` |
-| GET, POST | `/admin/categories` |
-| PATCH, DELETE | `/admin/categories/:id` |
-| GET | `/admin/farmers` |
-| PATCH | `/admin/farmers/:id/verification` |
-| PATCH | `/admin/products/:id/status` |
-| GET | `/admin/products/:id/stock-logs` |
-| GET | `/admin/orders` |
-| GET | `/admin/orders/:id` |
-| PATCH | `/admin/orders/:id/assign-transporter` |
-| PATCH | `/admin/orders/:id/cancel` |
-| GET, POST | `/admin/transporters` |
-| PATCH | `/admin/transporters/:id/verification` |
-| GET, POST | `/admin/fuel-prices` |
-| GET, PATCH | `/admin/delivery-settings` |
+| Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `POST /auth/logout`, `PATCH /auth/password` |
+| Public | `GET /products`, `GET /products/:id`, `GET /products/compare`, `GET /categories`, `GET /farmers/:id/public-profile`, `GET /health` |
+| Farmer | `/farmers/me`, `/products` (create, update, stock, status, images), `/farmers/me/orders`, `PATCH /orders/:id/accept`, `/reject`, `/status`, `/analytics/me/*`, `/reports/me/*`, `/subscriptions/*` |
+| Buyer | `/buyers/me`, `/buyers/me/addresses`, `/cart`, `POST /orders/checkout`, `POST /orders/buy-now`, `POST /checkout-groups/:id/pay`, `/buyers/me/orders`, `PATCH /orders/:id/cancel`, `/confirm-delivery`, `/reviews`, `/wishlist` |
+| Transporter | `/transporters/me`, `/transporters/me/available-jobs`, `POST /transporters/me/jobs/:orderId/claim`, `PATCH /deliveries/:id/status`, `/transporters/me/earnings` |
+| Admin | `/admin/dashboard`, `/admin/users`, `/admin/farmers`, `/admin/transporters`, `/admin/products/:id/moderation`, `/admin/orders`, `/admin/payments`, `/admin/fuel-prices`, `/admin/delivery-settings`, `/admin/subscription-plans`, `/admin/reports/*`, `/admin/analytics/platform` |
+| Shared | `GET /orders/:id` (owner, farmer, assigned transporter or admin), `/notifications`, `/chat/*` |
+| Payment callbacks | `GET /payments/stripe/return`, `GET /payments/stripe/cancel`, `POST /payments/stripe/webhook` |
 
-### Root Endpoint
-
-`GET /api` is public and returns a welcome message. It only shows that the API process is running. It does not check the database. `GET /` redirects to `/api`.
-
-```json
-{
-  "success": true,
-  "message": "Welcome to FarmerBD API!",
-  "description": "A platform connecting farmers directly with buyers across Bangladesh.",
-  "version": "1.0.0",
-  "status": "running",
-  "timestamp": "2026-11-27T00:00:00.000Z"
-}
-```
-
-### Example 1: Register
-
-```http
-POST /api/auth/register
-```
-
-```json
-{
-  "fullName": "Rahim Uddin",
-  "email": "rahim.farmer@example.com",
-  "phone": "01711111111",
-  "password": "Password123",
-  "role": "FARMER"
-}
-```
-
-The response contains an `accessToken`. Use it in the `Authorization` header of the next requests.
-
-### Example 2: Update Stock
-
-```http
-PATCH /api/products/:id/stock
-```
-
-```json
-{
-  "availableQuantity": 120
-}
-```
-
-Stock cannot be changed through the generic `PATCH /products/:id`. It has its own route so every change can be logged as a stock adjustment.
-
-### Example 3: Checkout
+### Example: Checkout with Stripe
 
 ```http
 POST /api/orders/checkout
@@ -519,56 +376,52 @@ POST /api/orders/checkout
 ```json
 {
   "addressId": "b3c1f0a2-0000-0000-0000-000000000000",
+  "paymentMethod": "STRIPE",
   "note": "Please deliver in the morning"
 }
 ```
 
-One order is created for each farmer in the cart. If any product has too little stock, nothing is saved and the API returns `409`.
-
-### Example 4: Farmer Moves an Order Forward
-
-```http
-PATCH /api/orders/:id/status
-```
-
-```json
-{
-  "status": "PREPARING"
-}
-```
-
-The next status must follow the flow exactly. Skipping a step returns `409`.
+The response contains `checkoutGroup`, `orders` and `payment.gatewayUrl`. Open `gatewayUrl` in a browser and pay with the Stripe test card `4242 4242 4242 4242` (any future expiry, any CVC). Stripe sends the browser back to the API, which verifies the payment with Stripe and marks the checkout `PAID`. Without `paymentMethod` the order is Cash on Delivery.
 
 ---
 
-## Testing with Thunder Client
+## Testing
 
-The API was tested manually with the [Thunder Client](https://www.thunderclient.com/) VS Code extension.
+### Automated tests
 
-### Setup
+**245 automated tests, all passing**, plus type check, build and lint (0 errors). Statement coverage is about 83%.
 
-1. Create an environment with a variable `baseUrl`.
-2. Set its value to `http://localhost:3000/api` for local testing, or `https://farmerbd-backend.onrender.com/api` for the deployed API.
-3. Register and log in as a Farmer and as a Buyer. Save each `accessToken` in its own variable (for example `farmerToken` and `buyerToken`).
-4. Use `Bearer {{farmerToken}}` or `Bearer {{buyerToken}}` in the Auth tab.
-
-### Test Coverage
-
-| Area | Test Cases |
+| Category | Tests |
 |---|---|
-| Authentication | Register as Farmer and Buyer, duplicate email, wrong password, login, `GET /auth/me`, missing token returns 401 |
-| Role protection | Buyer token on a Farmer route returns 403, Farmer token on a Buyer route returns 403 |
-| Farmer profile | Update farm profile, publishing a product without farm name or district is rejected |
-| Products | Create, list own products, get one, update, change stock, change status, soft delete |
-| Public catalog | Search, category and price filters, sorting, pagination, product detail |
-| Address and cart | Create address, default address, add to cart, update quantity, remove item, clear cart |
-| Checkout | Order per farmer, delivery fee (60 or 120), not enough stock returns 409 and saves nothing |
-| Order flow | Accept, reject with reason, `PREPARING`, `READY_FOR_PICKUP`, `DELIVERED`, buyer confirm, wrong order returns 409 |
-| Stock restore | Stock goes back after reject and after buyer cancel |
-| Ownership | A farmer or buyer cannot open another user's order (404) |
-| Validation | Unknown field, missing field, invalid UUID, quantity below the minimum |
+| Unit | 117 |
+| Integration (database, jobs, providers) | 18 |
+| End-to-end workflows | 71 |
+| Security (including rate limiting) | 24 |
+| API contract (OpenAPI and docs in sync) | 15 |
 
-There is no automated test suite. Verification was done manually with Thunder Client.
+```bash
+npm test                       # unit tests only, no database needed
+# all tests need a LOCAL throwaway database whose name contains "test":
+set TEST_DATABASE_URL=postgres://postgres:<password>@localhost:5432/farmerbd_test    # PowerShell: $env:TEST_DATABASE_URL="..."
+npm run test:all
+```
+
+The test runner refuses to run against any database that is not local or whose name does not contain `test`, so the real database is never wiped. Details: [docs/testing/AUTOMATED_TEST_REPORT.md](docs/testing/AUTOMATED_TEST_REPORT.md), [docs/06-project-plan/TESTING_STRATEGY.md](docs/06-project-plan/TESTING_STRATEGY.md).
+
+Payments, Cloudinary and the chatbot are tested with fake gateways, storage and LLM providers. Stripe test mode was exercised manually once; Cloudinary, Groq and Gemini need your own credentials for a live check.
+
+### Manual testing with Thunder Client or Postman
+
+Import a collection from `docs/Project_API_Testing/`:
+
+- `FarmerBD_Stage3_API.postman_collection.json` - every endpoint
+- `FarmerBD_AllRoles_Combined_Flow.json` - a guided flow through all four roles
+
+Setup:
+
+1. Create an environment with `baseUrl` = `http://localhost:3000/api` (or the Render URL).
+2. Register and log in as each role; keep each `accessToken` in its own variable (`farmerToken`, `buyerToken`, ...). Never use one role's token for another role.
+3. Step-by-step manual guide: [docs/testing/MANUAL_TESTING_GUIDE.md](docs/testing/MANUAL_TESTING_GUIDE.md).
 
 ---
 
@@ -581,43 +434,38 @@ There is no automated test suite. Verification was done manually with Thunder Cl
 When two buyers order the last items at the same time, a plain read then update can sell the same stock twice. To prevent this:
 
 1. Checkout runs inside one `dataSource.transaction`.
-2. The product ids are **sorted** before locking, so two transactions always lock rows in the same order and cannot deadlock.
+2. Product ids are **sorted** before locking, so two transactions always lock rows in the same order and cannot deadlock.
 3. Each product is read with a `pessimistic_write` lock.
 4. The product must exist, be `ACTIVE`, meet the minimum order quantity and have enough stock. Otherwise the whole checkout fails with `409` and nothing is saved.
-5. Stock is decreased. When it reaches 0 the product becomes `OUT_OF_STOCK`.
+5. Stock is decreased; at 0 the product becomes `OUT_OF_STOCK`.
 
-`restoreStock` adds the quantity back (also for soft-deleted products) and changes `OUT_OF_STOCK` back to `ACTIVE`.
+### 2. One Order Lifecycle Service
 
-### 2. Order Row Locking
+Only `OrderLifecycleService` writes `orders.status`. Allowed transitions live in one map; anything else returns `409 INVALID_ORDER_TRANSITION`. Every order action locks the order row first, so a farmer accepting and a buyer cancelling at the same moment cannot leave a wrong state. Each change is added to the order timeline.
 
-Farmer accept, reject and status updates, and buyer cancel and confirm, all lock the order row first. This stops a farmer accepting an order at the same moment the buyer cancels it.
+### 3. One Delivery Fee Formula
 
-### 3. Order Status State Machine
+`PricingService.quoteDeliveryFee` is the single place that calculates the fee, from distance (district centre coordinates times a road factor), the current diesel price and admin-editable settings. The server calculates it; the client never sends a price. The fee, distance and fuel price are saved on the order as a snapshot. The transporter's fare equals the buyer's delivery fee, so the platform takes no delivery commission. Details: [docs/01-product/BUSINESS_MODEL.md](docs/01-product/BUSINESS_MODEL.md).
 
-The farmer status route uses a `NEXT_STATUS` map. A status change is allowed only if it is the next step of the current status. Any other change returns `409`.
+### 4. One Checkout, One Payment, Many Orders
 
-### 4. Delivery Fee
+A cart can hold products from many farmers. Checkout creates one order per farmer, grouped in one checkout group that is paid once. If anything fails, everything rolls back.
 
-**Where:** `cart-math.ts`
+### 5. Never Trust the Payment Redirect
 
-The fee is fixed for each farmer order, not per item:
+The browser redirect and the webhook body are only hints. The server asks Stripe for the Checkout Session and checks status, transaction id, amount and currency before marking anything paid. A different amount is flagged and never applied. Repeated callbacks are safe (idempotent). Unpaid checkouts expire after 30 minutes and stock is released.
 
-- **BDT 60** if the farmer district equals the delivery district
-- **BDT 120** otherwise
+### 6. Rule-based Analytics
 
-The server calculates it. The client never sends a price.
+No machine learning or LLM computes a number. Analytics are SQL plus fixed rules. Market benchmarks are hidden when there are fewer than 3 farmers or 5 orders in a group, to protect privacy. Platform revenue comes only from subscriptions.
 
-### 5. One Order per Farmer
-
-A cart can contain products from many farmers. Checkout splits it into one order per farmer so each farmer sees and handles only their own order.
-
-### 6. Other Design Decisions
+### 7. Other Decisions
 
 - **Soft delete for products:** old orders keep a valid reference.
 - **Ownership returns 404:** a user who asks for someone else's record gets `404`, so ids are not leaked.
 - **Validation at the API boundary:** DTOs with `whitelist` and `forbidNonWhitelisted`.
 - **Separate stock route and stock log:** every stock change can be traced.
-- **Cash on Delivery only:** online payment was out of scope.
+- **Chatbot safety:** read-only tools per role, no SQL written by the model, prompt-injection checks, daily limit.
 
 ---
 
@@ -625,20 +473,23 @@ A cart can contain products from many farmers. Checkout splits it into one order
 
 ### Assumptions
 
-- Payment is Cash on Delivery.
-- The Farmer marks an order `DELIVERED` and the Buyer confirms it to reach `COMPLETED`.
-- Registration is allowed for `FARMER`, `BUYER` and `TRANSPORTER`. Admin accounts are created only from environment variables.
-- Delivery fee is a fixed amount per farmer order (60 or 120 BDT).
+- Online payment is for development only (Stripe test keys); no real money moves.
+- Farmers and transporters must be verified by an Admin before they appear publicly.
+- Registration is allowed for `FARMER`, `BUYER` and `TRANSPORTER`. Admin accounts come only from environment variables.
 
 ### Limitations
 
-- The Transporter has no self-service API yet. Transporters are managed by the Admin.
-- Backend only. There is no frontend.
-- No migrations. The schema is created by `synchronize` when `NODE_ENV=development`.
-- No Swagger documentation. The API is documented in this README.
-- No automated test suite.
-- No online payment, email or SMS notification.
+- Backend only. There is no frontend yet; see [docs/FRONTEND_HANDOFF.md](docs/FRONTEND_HANDOFF.md).
+- Refunds are only recorded. The admin refunds in the Stripe dashboard and marks it in the API.
+- Payouts to farmers and transporters are outside the software.
+- No email, SMS or push notifications (in-app only), no refresh tokens, no password reset by email.
+- Distances use district centres times a road factor, not real road routing.
+- The approved delivery fee formula can produce large fees for small, long-distance orders.
+- Caches and rate limits are in memory per instance (fine for one Render instance).
+- Stripe, Cloudinary, Groq, Gemini and Neon were mostly verified with fakes; use your own credentials for a live check.
 - Free hosting introduces cold-start delays.
+
+Full list: [docs/06-project-plan/KNOWN_LIMITATIONS.md](docs/06-project-plan/KNOWN_LIMITATIONS.md).
 
 ---
 
@@ -647,44 +498,47 @@ A cart can contain products from many farmers. Checkout splits it into one order
 ### 1. ESM Project and Import Paths
 
 **Problem:** The project uses ES modules, so relative imports need a `.js` extension even in TypeScript files. Entities that reference each other also caused circular-import errors.
-
 **Solution:** Added `.js` to every relative import and used `import type { Relation }` for bidirectional entity relations.
 
 ### 2. Overselling Stock
 
 **Problem:** Two buyers ordering the last items together could both succeed.
-
-**Solution:** Moved checkout into one transaction with `pessimistic_write` locks. Product ids are sorted before locking to avoid deadlocks.
+**Solution:** One transaction with `pessimistic_write` locks; product ids sorted before locking to avoid deadlocks.
 
 ### 3. Partial Orders When One Item Fails
 
 **Problem:** A cart with products from several farmers could save some orders and fail on another.
-
-**Solution:** All orders of one checkout are created in the same transaction. If anything fails, everything rolls back and the API returns `409`.
+**Solution:** All orders of one checkout are created in the same transaction.
 
 ### 4. Cancel and Accept at the Same Time
 
-**Problem:** The buyer could cancel while the farmer accepts, leaving the stock and status in a wrong state.
-
+**Problem:** The buyer could cancel while the farmer accepts.
 **Solution:** Every order action locks the order row first and then checks the current status.
 
 ### 5. Numeric Values Returned as Strings
 
 **Problem:** PostgreSQL `numeric` columns came back as strings in JSON.
+**Solution:** A numeric transformer on money and quantity columns.
 
-**Solution:** Added a numeric transformer on money and quantity columns.
+### 6. Schema Changes Without Data Loss
 
-### 6. Deploying Without Migrations
+**Problem:** The first version relied on `synchronize`, which is unsafe for a real database.
+**Solution:** Moved to migrations (`InitialSchema`, `SeedReferenceData`, and later additive ones). `synchronize` is now always off, and guarded `db:whoami` and `db:reset` scripts protect the hosted database.
 
-**Problem:** The project has no migrations, but the tables must exist on the hosted database.
+### 7. SSLCommerz Servers Not Reachable
 
-**Solution:** Set `NODE_ENV=development` on Render so TypeORM `synchronize` creates the tables at start-up.
+**Problem:** The SSLCommerz sandbox could not be reached, so online payment could not be tested.
+**Solution:** Added a gateway interface. Stripe Checkout (test mode) is now the default; SSLCommerz stays behind `PAYMENT_PROVIDER`.
 
-### 7. Free Hosting Cold Start
+### 8. Render Build: `nest: not found`
+
+**Problem:** Render sets `NODE_ENV=production`, so `npm ci` skipped dev dependencies, and the build tools (`@nestjs/cli`, `typescript`) were missing.
+**Solution:** Build command `npm ci --include=dev && npm run build`.
+
+### 9. Free Hosting Cold Start
 
 **Problem:** Render's free web service sleeps after 15 minutes, so the first request takes about a minute.
-
-**Solution:** It cannot be removed on the free tier. It is documented at the top of this README, and `/api` can be opened once to wake the service.
+**Solution:** It cannot be removed on the free tier. Open `/api/health` once before a demo.
 
 ---
 
@@ -692,42 +546,69 @@ A cart can contain products from many farmers. Checkout splits it into one order
 
 | Component | Provider | Configuration |
 |---|---|---|
-| Database | Neon (PostgreSQL, free tier) | Connection details set through environment variables |
-| Backend | Render (free web service) | Node 22, build and start commands below |
+| Database | Neon (PostgreSQL, free tier) | `DATABASE_URL` (pooled) and `DATABASE_MIGRATION_URL` (direct) |
+| Backend | Render (free web service) | Branch deployed automatically on every push |
 
 **Build Command:**
 
 ```bash
-npm install && npm run build
+npm ci --include=dev && npm run build
 ```
 
-**Start Command:**
+**Start Command** (applies pending migrations, then starts the server):
 
 ```bash
-npm run start:prod
+npm run migration:run:prod && npm run start:prod
 ```
 
-**Environment Variables on Render:**
+**Health Check Path:** `/api/health` (readiness: `/api/health/ready`)
+
+**Environment Variables on Render (names only, set the values in the Render dashboard):**
 
 ```env
-NODE_ENV=development
-NODE_VERSION=22
-PORT=3000
-FRONTEND_URL=<your frontend or any valid URL>
-DATABASE_HOST=<neon host>
-DATABASE_PORT=5432
-DATABASE_USERNAME=<neon user>
-DATABASE_PASSWORD=<neon password>
-DATABASE_NAME=<neon database>
-JWT_SECRET=<32+ characters>
+NODE_ENV=production
+DATABASE_URL=<neon pooled connection string>
+DATABASE_MIGRATION_URL=<neon direct connection string>
+JWT_SECRET=<32+ random characters>
 JWT_EXPIRES_IN=3600
+ADMIN_NAME=<admin name>
 ADMIN_EMAIL=<admin email>
 ADMIN_PHONE=<admin phone>
-ADMIN_PASSWORD=<admin password>
-ADMIN_NAME=System Admin
+ADMIN_PASSWORD=<strong password>
+FRONTEND_URL=<frontend URL>
+BACKEND_PUBLIC_URL=https://farmerbd-backend.onrender.com
+PAYMENT_PROVIDER=stripe
+STRIPE_SECRET_KEY=<sk_test_...>
+STRIPE_WEBHOOK_SECRET=<whsec_...>
+CLOUDINARY_CLOUD_NAME=<cloud name>
+CLOUDINARY_API_KEY=<api key>
+CLOUDINARY_API_SECRET=<api secret>
 ```
 
-`NODE_ENV=development` is used because the project has no migrations and relies on `synchronize` to create the tables.
+Notes:
+
+- In production the Cloudinary variables are required; the app does not start without them.
+- Stripe webhook endpoint (Stripe Dashboard, test mode): `https://farmerbd-backend.onrender.com/api/payments/stripe/webhook`. For local testing use `stripe listen --forward-to localhost:3000/api/payments/stripe/webhook`. Payments are still verified on the redirect without the webhook.
+- After the first deploy, log in as Admin and set the diesel price, otherwise no delivery fee is calculated.
+
+More: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), [docs/EXTERNAL_CREDENTIAL_SETUP_GUIDE.md](docs/EXTERNAL_CREDENTIAL_SETUP_GUIDE.md).
+
+---
+
+## Documentation Index
+
+| Need | Document |
+|---|---|
+| Project status and remaining work | [docs/PROJECT_PROGRESS.md](docs/PROJECT_PROGRESS.md) |
+| What was built and why | [docs/STAGE3_IMPLEMENTATION_REPORT.md](docs/STAGE3_IMPLEMENTATION_REPORT.md) |
+| Frontend developer guide | [docs/FRONTEND_HANDOFF.md](docs/FRONTEND_HANDOFF.md) |
+| Product and business rules | [docs/01-product/](docs/01-product/PRD.md) |
+| Architecture, database, security | [docs/02-technical/](docs/02-technical/SYSTEM_ARCHITECTURE.md) |
+| User flows and diagrams | [docs/03-application-flow/](docs/03-application-flow/APP_FLOW.md) |
+| UI/UX brief | [docs/04-ui-ux/](docs/04-ui-ux/UI_UX_BRIEF.md) |
+| Stripe integration | [docs/05-backend/STRIPE_PAYMENT_INTEGRATION.md](docs/05-backend/STRIPE_PAYMENT_INTEGRATION.md) |
+| Test report | [docs/testing/AUTOMATED_TEST_REPORT.md](docs/testing/AUTOMATED_TEST_REPORT.md) |
+| Known limitations | [docs/06-project-plan/KNOWN_LIMITATIONS.md](docs/06-project-plan/KNOWN_LIMITATIONS.md) |
 
 ---
 
