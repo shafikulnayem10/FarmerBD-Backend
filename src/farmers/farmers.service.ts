@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { isDistrictInDivision } from '../common/constants/bd-locations.js';
 import { isUniqueViolation } from '../common/database/pg-errors.js';
 import { VerificationStatus } from '../common/enums/verification-status.enum.js';
@@ -61,34 +61,39 @@ export class FarmersService {
   }
 
   async updateMyProfile(userId: string, dto: UpdateFarmerProfileDto) {
-    const profile = await this.getOrCreateProfile(userId);
+    const { id } = await this.getOrCreateProfile(userId);
 
-    const changes: Record<string, unknown> = {};
-    for (const field of EDITABLE_FIELDS) {
-      const incoming = dto[field];
-      if (incoming === undefined) {
-        continue;
+   
+    const saved = await this.profileRepo.manager.transaction(async (manager) => {
+      const profile = await this.lockProfile(manager, id);
+
+      const changes: Partial<FarmerProfile> = {};
+      for (const field of EDITABLE_FIELDS) {
+        const incoming = dto[field];
+        if (incoming === undefined) {
+          continue;
+        }
+        if (JSON.stringify(incoming) === JSON.stringify(profile[field])) {
+          continue;
+        }
+        Object.assign(changes, { [field]: incoming });
       }
-      if (JSON.stringify(incoming) === JSON.stringify(profile[field])) {
-        continue;
+
+      if (Object.keys(changes).length === 0) {
+        return profile;
       }
-      changes[field] = incoming;
-    }
 
-    if (Object.keys(changes).length === 0) {
-      return this.toProfileResponse(profile);
-    }
+      const division = changes.division ?? profile.division;
+      const district = changes.district ?? profile.district;
+      this.assertLocation(division, district);
 
-    const division = (changes.division as string | undefined) ?? profile.division;
-    const district = (changes.district as string | undefined) ?? profile.district;
-    this.assertLocation(division, district);
+      
+      await manager.update(FarmerProfile, id, changes);
+      return manager.findOneByOrFail(FarmerProfile, { id });
+    });
 
-    Object.assign(profile, changes);
-    const saved = await this.profileRepo.save(profile);
     return this.toProfileResponse(saved);
   }
-
-
 
   async uploadProfileImage(userId: string, file: UploadedImageFile | undefined) {
     if (!file?.buffer?.length) {
@@ -103,12 +108,20 @@ export class FarmersService {
         code: 'UNSUPPORTED_IMAGE_TYPE',
       });
     }
-    const profile = await this.getOrCreateProfile(userId);
+    const { id } = await this.getOrCreateProfile(userId);
+   
     const stored = await this.storage.upload(file.buffer, { folder: 'farmerbd/farmers' });
-    const oldKey = profile.profileImageKey;
-    profile.profileImageUrl = stored.url;
-    profile.profileImageKey = stored.key;
-    const saved = await this.profileRepo.save(profile);
+    const { saved, oldKey } = await this.profileRepo.manager.transaction(async (manager) => {
+      const profile = await this.lockProfile(manager, id);
+      await manager.update(FarmerProfile, id, {
+        profileImageUrl: stored.url,
+        profileImageKey: stored.key,
+      });
+      return {
+        saved: await manager.findOneByOrFail(FarmerProfile, { id }),
+        oldKey: profile.profileImageKey,
+      };
+    });
     if (oldKey) {
       await this.storage.delete(oldKey).catch((error: Error) =>
         this.logger.warn(`Could not delete old profile image ${oldKey}: ${error.message}`),
@@ -126,6 +139,17 @@ export class FarmersService {
     profile.verificationStatus = status;
     const saved = await this.profileRepo.save(profile);
     return this.toProfileResponse(saved);
+  }
+
+  private async lockProfile(manager: EntityManager, id: string): Promise<FarmerProfile> {
+    const profile = await manager.findOne(FarmerProfile, {
+      where: { id },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!profile) {
+      throw new NotFoundException('Farmer profile not found');
+    }
+    return profile;
   }
 
   private assertLocation(division: string | null, district: string | null) {

@@ -125,8 +125,10 @@ export class ProductsService {
         (changes as Record<string, unknown>)[field] = dto[field];
       }
     }
-    Object.assign(product, changes);
-    await this.productRepo.save(product);
+    
+    if (Object.keys(changes).length > 0) {
+      await this.productRepo.update({ id: product.id }, changes);
+    }
     return this.getMyProduct(userId, productId);
   }
 
@@ -154,20 +156,29 @@ export class ProductsService {
 
   /** Farmer status change. Admin moderation is a separate field the farmer cannot touch. */
   async updateStatus(userId: string, productId: string, dto: UpdateStatusDto) {
-    const product = await this.findOwnProduct(userId, productId);
-    if (dto.status === ProductStatus.ACTIVE) {
-      const profile = await this.farmersService.getOrCreateProfile(userId);
-      if (!this.farmersService.isProfileComplete(profile)) {
-        throw new BadRequestException(
-          'Complete your farm profile including farm name and district before publishing a product',
-        );
+    const profile = await this.farmersService.getOrCreateProfile(userId);
+    await this.productRepo.manager.transaction(async (manager) => {
+     
+      const product = await manager.findOne(Product, {
+        where: { id: productId, farmerId: profile.id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!product) {
+        throw new NotFoundException('Product not found');
       }
-      if (product.availableQuantity <= 0) {
-        throw new BadRequestException('Add stock before publishing a product');
+      if (dto.status === ProductStatus.ACTIVE) {
+        if (!this.farmersService.isProfileComplete(profile)) {
+          throw new BadRequestException(
+            'Complete your farm profile including farm name and district before publishing a product',
+          );
+        }
+        if (product.availableQuantity <= 0) {
+          throw new BadRequestException('Add stock before publishing a product');
+        }
       }
-    }
-    product.status = dto.status;
-    await this.productRepo.save(product);
+      // Only the status column is written.
+      await manager.update(Product, product.id, { status: dto.status });
+    });
     return this.getMyProduct(userId, productId);
   }
 
@@ -177,12 +188,7 @@ export class ProductsService {
     return { message: 'Product deleted successfully' };
   }
 
-  /**
-   * Reserves stock for an order inside the caller's transaction.
-   * All rows are locked with ONE ordered `SELECT ... FOR UPDATE` (id order),
-   * so two checkouts touching the same products cannot deadlock. Products
-   * must still be public (Stage 2 section 7) at the moment of reservation.
-   */
+ 
   async reserveStock(
     manager: EntityManager,
     items: StockItem[],
