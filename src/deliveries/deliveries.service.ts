@@ -263,6 +263,18 @@ export class DeliveriesService {
         lock: { mode: 'pessimistic_write' },
       });
       const order = await this.lifecycle.lockOrder(manager, orderId);
+      // A job claimed or assigned while we waited for the order lock is missing from the read above.
+      const current = await manager.findOne(Delivery, {
+        where: { orderId, status: In(ACTIVE_DELIVERY_STATUSES) },
+        select: { id: true },
+      });
+      if (current && current.id !== active?.id) {
+        // Locking it now would reverse the delivery-then-order lock sequence, so ask for a retry.
+        throw new ConflictException({
+          message: 'A transporter was just put on this order. Please try cancelling again.',
+          code: 'DELIVERY_CHANGED',
+        });
+      }
       if (active && active.status !== DeliveryStatus.ASSIGNED) {
         throw new ConflictException(`The delivery is already ${active.status}, so the order can't be cancelled`);
       }

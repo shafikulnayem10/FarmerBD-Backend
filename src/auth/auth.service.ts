@@ -5,7 +5,9 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { InjectDataSource } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
+import { DataSource } from 'typeorm';
 import { UserStatus } from '../common/enums/user-status.enum.js';
 import { Users } from '../users/entities/users.entity.js';
 import { UsersService } from '../users/users.service.js';
@@ -23,6 +25,7 @@ export class AuthService {
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
+    @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
   async registration(dto: RegisterDto) {
@@ -85,9 +88,13 @@ export class AuthService {
     if (dto.currentPassword === dto.newPassword) {
       throw new BadRequestException('New password must be different from the current password');
     }
-    await this.usersService.updatePassword(userId, await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS));
-    // Every other session ends; this client gets a fresh token.
-    await this.usersService.bumpTokenVersion(userId);
+    const newHash = await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS);
+    // Both or neither: a new password must never be saved while the old sessions stay alive.
+    await this.dataSource.transaction(async (manager) => {
+      await this.usersService.updatePassword(userId, newHash, manager);
+      // Every other session ends; this client gets a fresh token.
+      await this.usersService.bumpTokenVersion(userId, manager);
+    });
     const fresh = await this.loadUser(userId);
     const { accessToken } = this.buildAuthResponse(fresh);
     return { message: 'Password changed successfully. Other sessions were logged out.', accessToken };

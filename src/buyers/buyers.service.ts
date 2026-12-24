@@ -18,8 +18,9 @@ export class BuyersService {
     if (existing) {
       return existing;
     }
-    const profile = this.profileRepo.create({ userId });
-    return await this.profileRepo.save(profile);
+    // Two first requests can arrive together: the slower insert does nothing instead of failing.
+    await this.profileRepo.createQueryBuilder().insert().values({ userId }).orIgnore().execute();
+    return await this.profileRepo.findOneByOrFail({ userId });
   }
 
   async getMyProfile(userId: string) {
@@ -44,17 +45,24 @@ export class BuyersService {
   async updateMyProfile(userId: string, dto: UpdateBuyerProfileDto) {
     const profile = await this.getOrCreateProfile(userId);
 
-    if (dto.phone !== undefined) {
-      await this.usersService.updatePhone(userId, dto.phone);
-    }
+    // Only the fields that were sent, so a parallel edit of another field is kept.
+    const changes: Partial<Pick<BuyerProfile, 'buyerType' | 'businessName'>> = {};
     if (dto.buyerType !== undefined) {
-      profile.buyerType = dto.buyerType;
+      changes.buyerType = dto.buyerType;
     }
     if (dto.businessName !== undefined) {
-      profile.businessName = dto.businessName;
+      changes.businessName = dto.businessName;
     }
 
-    await this.profileRepo.save(profile);
+    // Phone (users table) and profile are saved together or not at all.
+    await this.profileRepo.manager.transaction(async (manager) => {
+      if (dto.phone !== undefined) {
+        await this.usersService.updatePhone(userId, dto.phone, manager);
+      }
+      if (Object.keys(changes).length > 0) {
+        await manager.update(BuyerProfile, profile.id, changes);
+      }
+    });
     return await this.getMyProfile(userId);
   }
 }
