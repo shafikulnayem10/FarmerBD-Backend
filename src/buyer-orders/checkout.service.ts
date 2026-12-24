@@ -37,7 +37,8 @@ import { BuyNowDto, CheckoutDto } from './dtos/checkout.dto.js';
 interface CheckoutSource {
   kind: 'CART' | 'BUY_NOW';
   items: StockItem[];
-  cartId?: string;
+  /** Only these rows are removed from the cart after the order is written. */
+  cartItemIds?: string[];
 }
 
 /**
@@ -61,7 +62,12 @@ export class CheckoutService {
   async checkoutCart(userId: string, dto: CheckoutDto) {
     const profile = await this.buyersService.getOrCreateProfile(userId);
     return this.checkout(userId, profile.id, dto, async (manager) => {
-      const cart = await manager.findOne(Cart, { where: { buyerId: profile.id } });
+      // Lock the cart before reading it. A second checkout of the same cart waits
+      // here and then finds it empty, so one cart cannot become two orders.
+      const cart = await manager.findOne(Cart, {
+        where: { buyerId: profile.id },
+        lock: { mode: 'pessimistic_write' },
+      });
       const cartItems = cart
         ? await manager.find(CartItem, { where: { cartId: cart.id }, order: { createdAt: 'ASC' } })
         : [];
@@ -70,7 +76,7 @@ export class CheckoutService {
       }
       return {
         kind: 'CART',
-        cartId: cart.id,
+        cartItemIds: cartItems.map((item) => item.id),
         items: cartItems.map((item) => ({ productId: item.productId, quantity: item.quantity })),
       };
     });
@@ -210,8 +216,9 @@ export class CheckoutService {
       Object.assign(group, { itemsTotal, deliveryTotal, grandTotal });
       await manager.update(CheckoutGroup, group.id, { itemsTotal, deliveryTotal, grandTotal });
 
-      if (source.kind === 'CART' && source.cartId) {
-        await manager.delete(CartItem, { cartId: source.cartId });
+      if (source.kind === 'CART' && source.cartItemIds) {
+        // Delete what was ordered, not whatever is in the cart now.
+        await manager.delete(CartItem, { id: In(source.cartItemIds) });
       }
       return { group, orders, itemsByOrder, address };
     });

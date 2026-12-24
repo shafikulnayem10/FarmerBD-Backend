@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { AddressesService } from '../buyers/addresses.service.js';
 import { BuyersService } from '../buyers/buyers.service.js';
 import { ProductStatus } from '../common/enums/product-status.enum.js';
@@ -35,8 +35,6 @@ export class CartService {
     private readonly cartRepo: Repository<Cart>,
     @InjectRepository(CartItem)
     private readonly itemRepo: Repository<CartItem>,
-    @InjectRepository(Product)
-    private readonly productRepo: Repository<Product>,
     private readonly buyersService: BuyersService,
     private readonly addressesService: AddressesService,
     private readonly pricing: PricingService,
@@ -155,51 +153,55 @@ export class CartService {
   }
 
   async addItem(userId: string, dto: AddCartItemDto) {
-    const cart = await this.getOrCreateCart(userId);
-    const product = await this.productRepo.findOne({ where: { id: dto.productId } });
-    if (!product || !(await this.scope.isPublic(this.productRepo.manager, product.id))) {
-      throw new NotFoundException('Product not found');
-    }
-    if (product.status !== ProductStatus.ACTIVE) {
-      throw new ConflictException({ message: 'This product is out of stock', code: 'OUT_OF_STOCK' });
-    }
-    const existing = await this.itemRepo.findOne({ where: { cartId: cart.id, productId: product.id } });
-    if (!existing && (await this.itemRepo.count({ where: { cartId: cart.id } })) >= MAX_CART_ITEMS) {
-      throw new BadRequestException(`A cart can hold at most ${MAX_CART_ITEMS} products`);
-    }
-    const newQuantity = roundQuantity(existing ? existing.quantity + dto.quantity : dto.quantity);
-    this.checkQuantity(product, newQuantity);
+    await this.withLockedCart(userId, async (manager, cartId) => {
+      const product = await manager.findOne(Product, { where: { id: dto.productId } });
+      if (!product || !(await this.scope.isPublic(manager, product.id))) {
+        throw new NotFoundException('Product not found');
+      }
+      if (product.status !== ProductStatus.ACTIVE) {
+        throw new ConflictException({ message: 'This product is out of stock', code: 'OUT_OF_STOCK' });
+      }
+      const existing = await manager.findOne(CartItem, { where: { cartId, productId: product.id } });
+      if (!existing && (await manager.count(CartItem, { where: { cartId } })) >= MAX_CART_ITEMS) {
+        throw new BadRequestException(`A cart can hold at most ${MAX_CART_ITEMS} products`);
+      }
+      const newQuantity = roundQuantity(existing ? existing.quantity + dto.quantity : dto.quantity);
+      this.checkQuantity(product, newQuantity);
 
-    if (existing) {
-      existing.quantity = newQuantity;
-      await this.itemRepo.save(existing);
-    } else {
-      await this.itemRepo.save(this.itemRepo.create({ cartId: cart.id, productId: product.id, quantity: newQuantity }));
-    }
+      if (existing) {
+        await manager.update(CartItem, existing.id, { quantity: newQuantity });
+      } else {
+        await manager.save(manager.create(CartItem, { cartId, productId: product.id, quantity: newQuantity }));
+      }
+    });
     return this.getCart(userId);
   }
 
   async updateItem(userId: string, itemId: string, dto: UpdateCartItemDto) {
-    const item = await this.findOwnItem(userId, itemId);
-    const product = await this.productRepo.findOne({ where: { id: item.productId } });
-    if (!product) {
-      throw new NotFoundException('Product not found');
-    }
-    this.checkQuantity(product, dto.quantity);
-    item.quantity = roundQuantity(dto.quantity);
-    await this.itemRepo.save(item);
+    await this.withLockedCart(userId, async (manager, cartId) => {
+      const item = await this.findOwnItem(manager, cartId, itemId);
+      const product = await manager.findOne(Product, { where: { id: item.productId } });
+      if (!product) {
+        throw new NotFoundException('Product not found');
+      }
+      this.checkQuantity(product, dto.quantity);
+      await manager.update(CartItem, item.id, { quantity: roundQuantity(dto.quantity) });
+    });
     return this.getCart(userId);
   }
 
   async removeItem(userId: string, itemId: string) {
-    const item = await this.findOwnItem(userId, itemId);
-    await this.itemRepo.remove(item);
+    await this.withLockedCart(userId, async (manager, cartId) => {
+      const item = await this.findOwnItem(manager, cartId, itemId);
+      await manager.delete(CartItem, item.id);
+    });
     return this.getCart(userId);
   }
 
   async clearCart(userId: string) {
-    const cart = await this.getOrCreateCart(userId);
-    await this.itemRepo.delete({ cartId: cart.id });
+    await this.withLockedCart(userId, async (manager, cartId) => {
+      await manager.delete(CartItem, { cartId });
+    });
     return this.getCart(userId);
   }
 
@@ -225,9 +227,23 @@ export class CartService {
     }
   }
 
-  private async findOwnItem(userId: string, itemId: string) {
-    const cart = await this.getOrCreateCart(userId);
-    const item = await this.itemRepo.findOne({ where: { id: itemId, cartId: cart.id } });
+  /**
+   * Runs one cart change in a transaction with the cart row locked. Checkout
+   * takes the same lock, so changes and checkout happen one after another.
+   */
+  private async withLockedCart(userId: string, change: (manager: EntityManager, cartId: string) => Promise<void>) {
+    const { id } = await this.getOrCreateCart(userId);
+    await this.cartRepo.manager.transaction(async (manager) => {
+      const cart = await manager.findOne(Cart, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      if (!cart) {
+        throw new NotFoundException('Cart not found');
+      }
+      await change(manager, cart.id);
+    });
+  }
+
+  private async findOwnItem(manager: EntityManager, cartId: string, itemId: string) {
+    const item = await manager.findOne(CartItem, { where: { id: itemId, cartId } });
     if (!item) {
       throw new NotFoundException('Cart item not found');
     }
