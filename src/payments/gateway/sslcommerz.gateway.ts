@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { scalarText } from '../../common/utils/scalar.js';
 import { ConfigService } from '@nestjs/config';
 import type {
@@ -115,6 +115,8 @@ export class SslcommerzGateway implements PaymentGateway {
     url.searchParams.set('format', 'json');
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+      // Rate limited or SSLCommerz's own fault: we do not know yet, so this is not a rejection.
+      if (response.status === 429 || response.status >= 500) return null;
       return toGatewayRecord((await response.json()) as Record<string, unknown>);
     } catch (error) {
       this.logger.warn(`SSLCommerz validation call failed: ${(error as Error).name}`);
@@ -131,11 +133,18 @@ export class SslcommerzGateway implements PaymentGateway {
     url.searchParams.set('format', 'json');
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-      const body = (await response.json()) as { element?: Record<string, unknown>[] };
-      return Array.isArray(body.element) ? body.element.map(toGatewayRecord) : [];
+      if (response.status !== 429 && !(response.status >= 500)) {
+        const body = (await response.json()) as { element?: Record<string, unknown>[] };
+        return Array.isArray(body.element) ? body.element.map(toGatewayRecord) : [];
+      }
+      this.logger.warn(`SSLCommerz query call failed: HTTP ${response.status}`);
     } catch (error) {
       this.logger.warn(`SSLCommerz query call failed: ${(error as Error).name}`);
-      return [];
     }
+    // "Could not ask" must not look like "not paid": expiry then leaves the checkout for a later run.
+    throw new ServiceUnavailableException({
+      message: 'SSLCommerz could not be reached to check the payment',
+      code: 'PAYMENT_VERIFICATION_UNAVAILABLE',
+    });
   }
 }

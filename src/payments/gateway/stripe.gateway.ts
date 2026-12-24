@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { scalarText } from '../../common/utils/scalar.js';
 import type {
@@ -141,7 +141,8 @@ export class StripeGateway implements PaymentGateway {
         headers: this.headers(),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      if (response.status >= 500) return null;
+      // Rate limited or Stripe's own fault: we do not know yet, so this is not a rejection.
+      if (response.status === 429 || response.status >= 500) return null;
       const body = (await response.json()) as Record<string, unknown>;
       if (!response.ok) {
         return { status: `STRIPE_HTTP_${response.status}`, tranId: null, valId: sessionId, amount: null, currency: null, bankTranId: null, cardType: null, riskLevel: null };
@@ -153,10 +154,20 @@ export class StripeGateway implements PaymentGateway {
     }
   }
 
-  /** Stripe has no lookup by our tran_id, so the stored session id is used. */
+  /**
+   * Stripe has no lookup by our tran_id, so the stored session id is used.
+   * "Could not ask" must not look like "not paid", so it throws instead of
+   * returning an empty list: expiry then leaves the checkout for a later run.
+   */
   async queryByTranId(_tranId: string, sessionKey?: string | null): Promise<GatewayPaymentRecord[]> {
-    if (!sessionKey) return [];
+    if (!sessionKey || !this.isConfigured()) return [];
     const record = await this.validate(sessionKey);
-    return record ? [record] : [];
+    if (!record) {
+      throw new ServiceUnavailableException({
+        message: 'Stripe could not be reached to check the payment',
+        code: 'PAYMENT_VERIFICATION_UNAVAILABLE',
+      });
+    }
+    return [record];
   }
 }

@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In } from 'typeorm';
@@ -48,6 +48,8 @@ interface CheckoutSource {
  */
 @Injectable()
 export class CheckoutService {
+  private readonly logger = new Logger(CheckoutService.name);
+
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly buyersService: BuyersService,
@@ -254,6 +256,13 @@ export class CheckoutService {
     if (await this.payments.hasOnHold(this.dataSource.manager, { checkoutGroupId: group.id })) {
       throw new ConflictException({ message: 'A payment for this checkout is under review', code: 'PAYMENT_ON_HOLD' });
     }
+    // Still PENDING past its deadline: the gateway could not say whether it was paid, so no second payment yet.
+    if (group.expiresAt && group.expiresAt <= new Date()) {
+      throw new ServiceUnavailableException({
+        message: 'The earlier payment could not be checked yet. Please try again shortly.',
+        code: 'PAYMENT_VERIFICATION_UNAVAILABLE',
+      });
+    }
     const [order] = await this.dataSource.getRepository(Order).find({ where: { checkoutGroupId: group.id }, take: 1 });
     const address = order
       ? { addressLine: order.shipAddressLine, district: order.shipDistrict }
@@ -354,8 +363,16 @@ export class CheckoutService {
    */
   async expireGroup(groupId: string): Promise<'EXPIRED' | 'PAID' | 'SKIPPED'> {
     const open = await this.payments.openTransactions({ checkoutGroupId: groupId });
+    let unverified = false;
     for (const tx of open) {
-      await this.payments.reconcile(tx);
+      try {
+        await this.payments.reconcile(tx);
+      } catch (error) {
+        if (!(error instanceof ServiceUnavailableException)) throw error;
+        // "Could not ask" is not "not paid": keep the checkout and try again on a later run.
+        unverified = true;
+        this.logger.warn(`Expiry of checkout ${groupId} postponed: ${error.message}`);
+      }
     }
     return this.dataSource.transaction(async (manager) => {
       // Same lock order as a payment callback: transaction rows first, then the group.
@@ -364,7 +381,7 @@ export class CheckoutService {
       if (!group || group.paymentStatus !== CheckoutPaymentStatus.PENDING) {
         return group?.paymentStatus === CheckoutPaymentStatus.PAID ? 'PAID' : 'SKIPPED';
       }
-      if (!group.expiresAt || group.expiresAt > new Date()) return 'SKIPPED';
+      if (!group.expiresAt || group.expiresAt > new Date() || unverified) return 'SKIPPED';
       if (await this.payments.hasOnHold(manager, { checkoutGroupId: group.id })) return 'SKIPPED';
       await this.cancelUnpaidGroup(manager, group, CheckoutPaymentStatus.EXPIRED, 'PAYMENT_EXPIRED');
       return 'EXPIRED';

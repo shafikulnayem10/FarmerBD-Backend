@@ -69,11 +69,17 @@ describe('SslcommerzGateway', () => {
     expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain('securepay.sslcommerz.com');
   });
 
-  it('reports an unreachable gateway without throwing', async () => {
+  it('reports an unreachable gateway: a lookup throws so it is not read as unpaid', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new Error('timeout'))));
     await expect(gateway(creds).initSession(input)).resolves.toEqual({ ok: false, failureReason: 'GATEWAY_UNREACHABLE' });
     await expect(gateway(creds).validate('V')).resolves.toBeNull();
-    await expect(gateway(creds).queryByTranId('T')).resolves.toEqual([]);
+    await expect(gateway(creds).queryByTranId('T')).rejects.toThrow('could not be reached');
+  });
+
+  it.each([429, 503])('treats HTTP %i as "unknown", not as a rejection', async (status) => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ status, json: async () => ({}) })));
+    await expect(gateway(creds).validate('V')).resolves.toBeNull();
+    await expect(gateway(creds).queryByTranId('T')).rejects.toThrow('could not be reached');
   });
 
   it('validates by val_id and queries by tran_id', async () => {
