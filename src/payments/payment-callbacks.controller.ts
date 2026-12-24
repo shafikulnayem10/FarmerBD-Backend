@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Post, Res } from '@nestjs/common';
+import { Body, Controller, HttpCode, Post, Res, ServiceUnavailableException } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { PaymentEventSource } from '../common/enums/payment.enums.js';
@@ -33,7 +33,14 @@ export class PaymentCallbacksController {
   @Post('ipn')
   @HttpCode(200)
   async ipn(@Body() body: Record<string, unknown>) {
-    await this.payments.processNotification(PaymentEventSource.IPN, body);
+    const result = await this.payments.processNotification(PaymentEventSource.IPN, body);
+    if (result.note === 'VALIDATION_UNAVAILABLE') {
+      // A 200 would tell SSLCommerz the notice was handled, but nothing was verified or saved as paid.
+      throw new ServiceUnavailableException({
+        message: 'The payment could not be verified with SSLCommerz yet',
+        code: 'PAYMENT_VERIFICATION_UNAVAILABLE',
+      });
+    }
     return { received: true };
   }
 

@@ -358,6 +358,8 @@ export class CheckoutService {
       await this.payments.reconcile(tx);
     }
     return this.dataSource.transaction(async (manager) => {
+      // Same lock order as a payment callback: transaction rows first, then the group.
+      await this.payments.lockOpenTransactions(manager, { checkoutGroupId: groupId });
       const group = await manager.findOne(CheckoutGroup, { where: { id: groupId }, lock: { mode: 'pessimistic_write' } });
       if (!group || group.paymentStatus !== CheckoutPaymentStatus.PENDING) {
         return group?.paymentStatus === CheckoutPaymentStatus.PAID ? 'PAID' : 'SKIPPED';

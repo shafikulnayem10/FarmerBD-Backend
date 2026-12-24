@@ -31,6 +31,8 @@ import type { PaymentPurposeHandler } from './payment-purpose-handler.js';
 export const MIN_ONLINE_AMOUNT = 10;
 export const MAX_ONLINE_AMOUNT = 500_000;
 const REUSE_WINDOW_MINUTES = 15;
+/** Longer than the gateway timeout: a younger attempt without a URL is still being created. */
+const STARTING_WINDOW_MINUTES = 1;
 const VALID_STATUSES = new Set(['VALID', 'VALIDATED']);
 
 export interface InitiateInput {
@@ -144,35 +146,11 @@ export class PaymentsService {
         code: 'AMOUNT_OUT_OF_RANGE',
       });
     }
-    const repo = this.dataSource.getRepository(PaymentTransaction);
-    const target = input.checkoutGroupId
-      ? { checkoutGroupId: input.checkoutGroupId }
-      : { farmerSubscriptionId: input.farmerSubscriptionId };
-    const recent = await repo.findOne({
-      where: { ...target, status: PaymentTransactionStatus.INITIATED },
-      order: { createdAt: 'DESC' },
-    });
-    if (
-      recent?.gatewayUrl &&
-      recent.createdAt > addMinutes(new Date(), -REUSE_WINDOW_MINUTES) &&
-      sameMoney(recent.amount, input.amount)
-    ) {
-      return this.toInitiateResult(recent, true);
+    const { tx, reused } = await this.claimAttempt(input);
+    if (reused) {
+      return this.toInitiateResult(tx, true);
     }
-
-    const tx = await repo.save(
-      repo.create({
-        tranId: generateTranId(),
-        purpose: input.purpose,
-        checkoutGroupId: input.checkoutGroupId ?? null,
-        farmerSubscriptionId: input.farmerSubscriptionId ?? null,
-        userId: input.userId,
-        amount: input.amount,
-        currency: 'BDT',
-        status: PaymentTransactionStatus.INITIATED,
-        gateway: this.gateway.name,
-      }),
-    );
+    const repo = this.dataSource.getRepository(PaymentTransaction);
 
     const result = await this.gateway.initSession({
       tranId: tx.tranId,
@@ -198,6 +176,51 @@ export class PaymentsService {
       );
     }
     return this.toInitiateResult(tx, false);
+  }
+
+  /**
+   * Returns the open attempt for this checkout or subscription, or writes a new
+   * one. The advisory lock makes two "Pay" requests do this one after the other;
+   * it is released at commit, before the gateway is called.
+   */
+  private claimAttempt(input: InitiateInput): Promise<{ tx: PaymentTransaction; reused: boolean }> {
+    const target = input.checkoutGroupId
+      ? { checkoutGroupId: input.checkoutGroupId }
+      : { farmerSubscriptionId: input.farmerSubscriptionId };
+    return this.dataSource.transaction(async (manager) => {
+      await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+        `payment:${input.checkoutGroupId ?? input.farmerSubscriptionId}`,
+      ]);
+      const recent = await manager.findOne(PaymentTransaction, {
+        where: { ...target, status: PaymentTransactionStatus.INITIATED },
+        order: { createdAt: 'DESC' },
+      });
+      if (recent && recent.createdAt > addMinutes(new Date(), -REUSE_WINDOW_MINUTES) && sameMoney(recent.amount, input.amount)) {
+        if (recent.gatewayUrl) {
+          return { tx: recent, reused: true };
+        }
+        if (recent.createdAt > addMinutes(new Date(), -STARTING_WINDOW_MINUTES)) {
+          throw new ConflictException({
+            message: 'This payment is already being started. Try again in a few seconds.',
+            code: 'PAYMENT_STARTING',
+          });
+        }
+      }
+      const tx = await manager.save(
+        manager.create(PaymentTransaction, {
+          tranId: generateTranId(),
+          purpose: input.purpose,
+          checkoutGroupId: input.checkoutGroupId ?? null,
+          farmerSubscriptionId: input.farmerSubscriptionId ?? null,
+          userId: input.userId,
+          amount: input.amount,
+          currency: 'BDT',
+          status: PaymentTransactionStatus.INITIATED,
+          gateway: this.gateway.name,
+        }),
+      );
+      return { tx, reused: false };
+    });
   }
 
   private toInitiateResult(tx: PaymentTransaction, reused: boolean): InitiateResult {
@@ -433,6 +456,19 @@ export class PaymentsService {
       { ...where, status: PaymentTransactionStatus.INITIATED },
       { status: PaymentTransactionStatus.EXPIRED, failureReason: 'EXPIRED' },
     );
+  }
+
+  /**
+   * Locks the open transaction rows. A payment callback locks its row first and
+   * then the checkout group, so expiry must lock in the same order or the two
+   * can deadlock.
+   */
+  async lockOpenTransactions(manager: EntityManager, where: { checkoutGroupId?: string; farmerSubscriptionId?: string }) {
+    await manager.find(PaymentTransaction, {
+      where: { ...where, status: PaymentTransactionStatus.INITIATED },
+      order: { id: 'ASC' },
+      lock: { mode: 'pessimistic_write' },
+    });
   }
 
   /** Open (INITIATED) transactions of a target, for reconciliation before expiry. */

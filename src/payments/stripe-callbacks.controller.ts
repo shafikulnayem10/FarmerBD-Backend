@@ -80,6 +80,13 @@ export class StripeCallbacksController {
       return { received: true, handled: false };
     }
     const result = await this.payments.processNotification(PaymentEventSource.IPN, payload);
+    if (result.note === 'VALIDATION_UNAVAILABLE') {
+      // Stripe treats 2xx as delivered. An error makes it send the event again later.
+      throw new ServiceUnavailableException({
+        message: 'The payment could not be verified with Stripe yet',
+        code: 'PAYMENT_VERIFICATION_UNAVAILABLE',
+      });
+    }
     return { received: true, handled: true, note: result.note };
   }
 }
