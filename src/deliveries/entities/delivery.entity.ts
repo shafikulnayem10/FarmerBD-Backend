@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import type { Relation } from 'typeorm';
 import { DeliveryStatus } from '../../common/enums/delivery-status.enum.js';
 import { numericTransformer } from '../../common/transformers/numeric.transformer.js';
@@ -17,6 +17,7 @@ import { Users } from '../../users/entities/users.entity.js';
   unique: true,
   where: `"status" IN ('ASSIGNED', 'PICKED_UP', 'IN_TRANSIT')`,
 })
+@Check('CHK_deliveries_fare_amount', '"fare_amount" >= 0')
 export class Delivery {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { AdminAction } from '../common/enums/admin-action.enum.js';
+import { DeliverySettings } from '../pricing/entities/delivery-settings.entity.js';
 import { PricingService } from '../pricing/pricing.service.js';
 import { AdminLogsService } from './admin-logs.service.js';
 import { CreateFuelPriceDto } from './dtos/create-fuel-price.dto.js';
@@ -52,6 +53,11 @@ export class AdminPricingService {
 
   async updateDeliverySettings(adminId: string, dto: UpdateDeliverySettingsDto) {
     return await this.dataSource.transaction(async (manager) => {
+      // Lock first, then read: a second admin waits here and sees the first admin's values.
+      await manager
+        .createQueryBuilder(DeliverySettings, 'settings')
+        .setLock('for_no_key_update')
+        .getMany();
       const settings = await this.pricingService.getDeliverySettings(manager);
 
       const changes: string[] = [];

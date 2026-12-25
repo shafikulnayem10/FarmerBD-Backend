@@ -1,9 +1,11 @@
-import { Check, Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Check, Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 import { numericTransformer } from '../../common/transformers/numeric.transformer.js';
 
 // This table has a single row. The report lists no id column, but TypeORM
 // needs a primary key, so a UUID id is added.
 @Entity('delivery_settings')
+// Created by migration 0005 on the expression (true); TypeORM can't describe it, so it must leave it alone.
+@Index('UQ_delivery_settings_single_row', { synchronize: false })
 @Check('"mileage_km_per_liter" > 0')
 @Check('"operating_factor" > 0')
 @Check('"base_fare" >= 0')

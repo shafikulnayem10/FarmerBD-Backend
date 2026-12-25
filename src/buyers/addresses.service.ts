@@ -1,6 +1,6 @@
 import {BadRequestException,Injectable,NotFoundException,} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Not, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { isDistrictInDivision } from '../common/constants/bd-locations.js';
 import { BuyersService } from './buyers.service.js';
 import { CreateAddressDto } from './dtos/create-address.dto.js';
@@ -34,6 +34,12 @@ export class AddressesService {
         where: { buyerId: profile.id },
       });
 
+      const isDefault = count === 0 || dto.isDefault === true;
+      // The old default is cleared first: the database allows only one per buyer.
+      if (isDefault) {
+        await this.clearDefault(addresses, profile.id);
+      }
+
       const address = addresses.create({
         buyerId: profile.id,
         label: dto.label,
@@ -43,14 +49,9 @@ export class AddressesService {
         district: dto.district,
         upazila: dto.upazila,
         addressLine: dto.addressLine,
-        isDefault: count === 0 || dto.isDefault === true,
+        isDefault,
       });
-      const created = await addresses.save(address);
-
-      if (created.isDefault) {
-        await this.clearOtherDefaults(addresses, profile.id, created.id);
-      }
-      return created;
+      return addresses.save(address);
     });
     return this.toAddressResponse(saved);
   }
@@ -81,11 +82,10 @@ export class AddressesService {
 
       this.checkLocation(address.division, address.district);
 
-      const updated = await addresses.save(address);
       if (dto.isDefault === true) {
-        await this.clearOtherDefaults(addresses, updated.buyerId, updated.id);
+        await this.clearDefault(addresses, profile.id);
       }
-      return updated;
+      return addresses.save(address);
     });
     return this.toAddressResponse(saved);
   }
@@ -156,15 +156,8 @@ export class AddressesService {
     return address;
   }
 
-  private async clearOtherDefaults(
-    addresses: Repository<DeliveryAddress>,
-    buyerId: string,
-    keepId: string,
-  ) {
-    await addresses.update(
-      { buyerId, id: Not(keepId) },
-      { isDefault: false },
-    );
+  private async clearDefault(addresses: Repository<DeliveryAddress>, buyerId: string) {
+    await addresses.update({ buyerId, isDefault: true }, { isDefault: false });
   }
 
   private checkLocation(division: string, district: string) {

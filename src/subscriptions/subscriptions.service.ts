@@ -92,6 +92,13 @@ export class SubscriptionsService {
     }
 
     const subscription = await this.dataSource.transaction(async (manager) => {
+      // Lock order everywhere: payment transaction, then farmer, then subscription.
+      // A payment callback locks in this order too, so the two cannot deadlock.
+      const open = await manager.findOne(FarmerSubscription, {
+        where: { farmerId: profile.id, status: SubscriptionStatus.PENDING_PAYMENT },
+        select: { id: true },
+      });
+      if (open) await this.payments.lockOpenTransactions(manager, { farmerSubscriptionId: open.id });
       // Serialise per farmer so two clicks cannot create two pending rows.
       await manager.query(`SELECT id FROM farmer_profiles WHERE id = $1 FOR UPDATE`, [profile.id]);
       const coverageEnds = await this.coverageEnds(manager, profile.id);
@@ -150,12 +157,15 @@ export class SubscriptionsService {
 
   /** Called by SubscriptionPaymentHandler inside the payment transaction. */
   async activate(manager: EntityManager, subscriptionId: string): Promise<{ accepted: boolean; note?: string }> {
+    const found = await manager.findOne(FarmerSubscription, { where: { id: subscriptionId }, select: { id: true, farmerId: true } });
+    if (!found) return { accepted: false, note: 'subscription not found' };
+    // The payment transaction is already locked by the caller: farmer next, subscription last.
+    await manager.query(`SELECT id FROM farmer_profiles WHERE id = $1 FOR UPDATE`, [found.farmerId]);
     const sub = await manager.findOne(FarmerSubscription, { where: { id: subscriptionId }, lock: { mode: 'pessimistic_write' } });
     if (!sub) return { accepted: false, note: 'subscription not found' };
     if (sub.status === SubscriptionStatus.ACTIVE) return { accepted: false, note: 'subscription already active' };
     if (sub.status === SubscriptionStatus.CANCELLED) return { accepted: false, note: 'subscription was cancelled' };
     // PENDING_PAYMENT, or PAYMENT_FAILED/EXPIRED reached by a late but valid payment: the farmer paid, so activate.
-    await manager.query(`SELECT id FROM farmer_profiles WHERE id = $1 FOR UPDATE`, [sub.farmerId]);
     const startsAt = nextStartDate(new Date(), await this.coverageEnds(manager, sub.farmerId));
     const expiresAt = addDays(startsAt, sub.durationDaysSnapshot);
     await manager.update(FarmerSubscription, sub.id, { status: SubscriptionStatus.ACTIVE, startsAt, expiresAt });
@@ -310,16 +320,24 @@ export class SubscriptionsService {
       where: { status: SubscriptionStatus.PENDING_PAYMENT, createdAt: LessThan(addMinutes(now, -PENDING_REUSE_MINUTES)) },
       take: batchSize,
     });
+    let failed = 0;
     for (const sub of stale) {
-      for (const tx of await this.payments.openTransactions({ farmerSubscriptionId: sub.id })) {
-        await this.payments.reconcile(tx);
+      try {
+        for (const tx of await this.payments.openTransactions({ farmerSubscriptionId: sub.id })) {
+          await this.payments.reconcile(tx);
+        }
+        await this.dataSource.transaction(async (manager) => {
+          await this.payments.lockOpenTransactions(manager, { farmerSubscriptionId: sub.id });
+          await this.markPaymentFailed(manager, sub.id);
+          await this.payments.expireOpenTransactions(manager, { farmerSubscriptionId: sub.id });
+        });
+      } catch (error) {
+        // For example the gateway cannot be asked: leave this one pending for the next run and go on.
+        failed += 1;
+        this.logger.warn(`Stale subscription ${sub.id} left pending: ${(error as Error).message}`);
       }
-      await this.dataSource.transaction(async (manager) => {
-        await this.markPaymentFailed(manager, sub.id);
-        await this.payments.expireOpenTransactions(manager, { farmerSubscriptionId: sub.id });
-      });
     }
-    return { expired: expired.length, stalePending: stale.length };
+    return { expired: expired.length, stalePending: stale.length - failed };
   }
 
   /** Daily at 10:00 Asia/Dhaka: one reminder 3 days before the end of coverage. */

@@ -4,6 +4,7 @@ import { BuyerProfile } from './buyer-profile.entity.js';
 
 @Entity('delivery_addresses')
 @Index(['buyerId'])
+@Index('UQ_delivery_addresses_default', ['buyerId'], { unique: true, where: '"is_default" = true' })
 export class DeliveryAddress {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

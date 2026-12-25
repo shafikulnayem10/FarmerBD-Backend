@@ -10,6 +10,7 @@ import { Order } from './order.entity.js';
 @Index('IDX_order_items_product', ['productId'])
 @Check('"quantity" > 0')
 @Check('"line_total" >= 0')
+@Check('CHK_order_items_line_total_matches', 'ABS("line_total" - "unit_price" * "quantity") <= 0.01')
 export class OrderItem {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
