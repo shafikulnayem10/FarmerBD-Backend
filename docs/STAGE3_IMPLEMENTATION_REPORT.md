@@ -2,6 +2,7 @@
 
 > **Note (2026-12-18):** online payment has since moved from SSLCommerz to Stripe (test mode), with SSLCommerz kept behind
 > `PAYMENT_PROVIDER`. This report is kept as written; see [05-backend/STRIPE_PAYMENT_INTEGRATION.md](05-backend/STRIPE_PAYMENT_INTEGRATION.md).
+> Later changes (ACID audit fixes, migrations 3 to 5, deployment) are recorded in [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md).
 
 Source of truth: `FarmerBD Stage 2 — Final Architecture Design.pdf` (decisions D1–D8). This file records what was built,
 how it was verified, and where the implementation intentionally differs from, or adds to, the PDF.

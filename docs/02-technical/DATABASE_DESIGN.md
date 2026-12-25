@@ -1,9 +1,10 @@
 # Database design
 
-Generated from the migrated schema (PostgreSQL 18, migrations `InitialSchema`, `SeedReferenceData`, `AddUserTokenVersion`).
+Generated from the migrated schema and checked again on 2026-12-25 against PostgreSQL 16.16 with all five migrations
+(`InitialSchema`, `SeedReferenceData`, `AddUserTokenVersion`, `AddStripePaymentMethod`, `AddIntegrityConstraints`).
 Source of truth: `src/database/migrations/`. Check a live database against the code with `npm run db:verify`.
 
-- **31 tables** (30 domain tables + TypeORM `migrations`), **47 foreign keys**, **91 indexes**, **32 enum types**.
+- **31 tables** (30 domain tables + TypeORM `migrations`), **47 foreign keys**, **93 indexes**, **32 enum types**.
 - Primary keys are UUID v4 (`uuid-ossp`). Money is `numeric(12,2)` BDT; quantities `numeric(12,3)`. Times are `timestamptz` (UTC; reports group by Asia/Dhaka).
 - `synchronize` is always off. Schema changes only through migrations.
 
@@ -14,6 +15,11 @@ Diagram: [ER_DIAGRAM.md](ER_DIAGRAM.md) (Mermaid source `docs/diagrams/DATABASE_
 | Rule | How |
 |---|---|
 | Stock never negative; price > 0 | `CHECK (available_quantity >= 0)`, `CHECK (price_per_unit > 0)` on products |
+| Cart quantity is positive | `CHK_cart_items_quantity`: `CHECK (quantity > 0)` |
+| Order line adds up | `CHK_order_items_line_total_matches`: `line_total` is within 0.01 of `unit_price * quantity` |
+| Delivery fare never negative | `CHK_deliveries_fare_amount`: `CHECK (fare_amount >= 0)` |
+| One default address per buyer | partial unique index `UQ_delivery_addresses_default` |
+| Only one delivery settings row | unique index `UQ_delivery_settings_single_row` |
 | Order money adds up | `CHECK (total_amount = subtotal + delivery_fee)`; checkout groups `grand_total = items_total + delivery_total` |
 | One active delivery per order (history kept) | partial unique index `UQ_deliveries_active_order` on ASSIGNED/PICKED_UP/IN_TRANSIT |
 | One payment per transaction id | `UNIQUE (tran_id)` on payment_transactions |
@@ -99,7 +105,7 @@ Indexes: `PK_6e8158bfa9ea36f4a16df9c1f41`; `UQ_8ef06dd95facdc3db875b449baf`
 | created_at | timestamp with time zone | no | now() |
 | updated_at | timestamp with time zone | no | now() |
 
-Indexes: `IDX_3eef66229a7784a958a9437837`; `PK_138238d6ec62ef07449c2a8fb11`
+Indexes: `IDX_3eef66229a7784a958a9437837`; `PK_138238d6ec62ef07449c2a8fb11`; `UQ_delivery_addresses_default`
 
 ### `transporter_profiles`
 
@@ -421,7 +427,7 @@ Indexes: `PK_1344bad7904a8d7439e1474798a`; `UQ_a9df5187691b3aded3212127241`
 | min_fare | numeric | no |  |
 | road_distance_factor | numeric | no |  |
 
-Indexes: `PK_4e465b6ab6d5d228142f32ec5d5`
+Indexes: `PK_4e465b6ab6d5d228142f32ec5d5`; `UQ_delivery_settings_single_row`
 
 ## Payments and subscriptions
 

@@ -22,6 +22,7 @@ Abbreviations: `mkt` = test/marketplace.e2e-spec.ts, `wf` = test/workflows.e2e-s
 | FR-VER-1 | Verification gates visibility and jobs | mkt › hides products of unverified farmers (D2); mkt › admin verifies the farmer…; mkt › verified transporters see the job… | e2e | PASS |
 | FR-PROD-1 | Product create, publish, edit, archive, delete (soft) | mkt › farmer completes profile and lists a product; life › archiving hides a product from buyers; deleting is soft… | e2e | PASS |
 | FR-PROD-2 | Stock changes logged | cov › every report runs (JSON and CSV) for its roles (stock-adjustments); db › CHECK: stock, price and money totals cannot become invalid | e2e, integration | PASS |
+| FR-PROD-1/2 (concurrency) | Product edits do not undo a sale or an admin block, and cannot publish a product whose last stock is being taken | test/product-concurrency.e2e-spec.ts › keeps the stock that was sold during an edit; keeps an admin block made during an edit; does not publish a product whose last stock is being taken | e2e | PASS |
 | FR-PROD-3 | Up to 5 images, content-checked | ops › uploads real images, rejects disguised files, sets primary, deletes, max 5; src/common/utils/utils.spec.ts › detects real types and rejects disguised files | e2e, unit | PASS |
 | FR-CAT-1 | Search, filter, sort, paginate | wf › searches by name (case-insensitive) and filters…; wf › sorts by price both ways; con › paginated lists carry numeric meta… | e2e, contract | PASS |
 | FR-CAT-2 | Details, related, compare, public farmer page without contacts | wf › compares products side by side and suggests related ones; wf › shows a public farmer profile…; sec › public product and farmer pages never show farmer phone, email or street address | e2e, security | PASS |
@@ -76,9 +77,9 @@ Abbreviations: `mkt` = test/marketplace.e2e-spec.ts, `wf` = test/workflows.e2e-s
 | Integration | Automated evidence | Real service verified? | Status |
 |---|---|---|---|
 | Local PostgreSQL | All database tests (throwaway local cluster) | Yes (local) | PASS |
-| Neon PostgreSQL | none (tests must not use hosted DBs) | No | NOT TESTED — owner runs `npm run db:verify` after setting `DATABASE_URL` |
+| Neon PostgreSQL | none (tests must not use hosted DBs) | Used by the deployed service; no automated test | NOT TESTED — owner runs `npm run db:verify` with the Neon URL |
 | Stripe (test mode, default) | src/payments/stripe-gateway.spec.ts (mocked HTTP, signatures), fake gateway in e2e, plus one manual real test-mode payment | Yes (test mode, manual) | PASS (manual) |
-| SSLCommerz (optional provider) | src/payments/sslcommerz-gateway.spec.ts (mocked HTTP) | No | NOT TESTED — not the active provider; servers unreachable |
+| SSLCommerz (optional provider) | src/payments/sslcommerz-gateway.spec.ts (mocked HTTP, incl. an unreachable lookup) | No | NOT TESTED — not the active provider; servers unreachable |
 | Cloudinary | FakeStorage in ops; storage-not-configured path | No | BLOCKED — needs credentials |
 | Groq / Gemini | src/chatbot/llm-providers.spec.ts (mocked HTTP), jobs › fallback tests | No | BLOCKED — needs API keys |
 
@@ -88,11 +89,15 @@ Counted from the tables above (one row may combine several tests).
 
 | Table | Rows by status |
 |---|---|
-| Functional requirements | BLOCKED 1 · PASS 40 |
+| Functional requirements | BLOCKED 1 · PASS 41 |
 | Non-functional requirements | PASS 10 |
 | External integrations | BLOCKED 2 · NOT TESTED 2 · PASS 2 |
-| **All** | BLOCKED 3 · NOT TESTED 2 · PASS 52 |
+| **All** | BLOCKED 3 · NOT TESTED 2 · PASS 53 |
 
 No row is FAIL or NOT IMPLEMENTED. Every PASS row is backed by tests that passed in the run recorded in
 [AUTOMATED_TEST_REPORT.md](AUTOMATED_TEST_REPORT.md). PASS rows marked "(fake gateway)" / "(fake LLM)" prove FarmerBD's
 own logic only; the real services are the BLOCKED rows.
+
+Behaviour added by the ACID audit that has **no automated test of its own**: 503 `PAYMENT_VERIFICATION_UNAVAILABLE` from
+the Stripe webhook and from paying after the deadline, postponed Stripe expiry, 409 `PAYMENT_STARTING`, 409
+`DELIVERY_CHANGED`, and the database checks added by migration 5.

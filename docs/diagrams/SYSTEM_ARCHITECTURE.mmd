@@ -12,8 +12,8 @@ flowchart LR
   LLM["Groq / Gemini (optional)"]
   WEB -- "HTTPS JSON + Bearer JWT" --> API
   WEB -- "redirect to pay" --> SSL
-  SSL -- "redirect + IPN" --> API
-  API -- "Validation API" --> SSL
+  SSL -- "redirect + signed webhook" --> API
+  API -- "retrieve session" --> SSL
   API --> DB
   JOBS --> DB
   API -- "upload/delete" --> CLD

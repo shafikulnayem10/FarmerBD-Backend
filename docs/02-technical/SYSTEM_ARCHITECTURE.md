@@ -17,8 +17,8 @@ flowchart LR
   LLM["Groq / Gemini<br/>(optional chat)"]
   WEB -- "HTTPS JSON + Bearer JWT" --> API
   WEB -- "browser redirect to pay" --> SSL
-  SSL -- "success/fail/cancel redirect + IPN (form POST)" --> API
-  API -- "validate val_id" --> SSL
+  SSL -- "return/cancel redirect + signed webhook" --> API
+  API -- "retrieve session" --> SSL
   API --> DB
   JOBS --> DB
   API -- "upload/delete" --> CLD
@@ -65,6 +65,19 @@ flowchart TB
 | chatbot | Rule answers, LLM providers, read-only tool registry |
 | admin | Dashboard, users, verification, moderation, settings, audit log |
 | jobs, health, root | Scheduled jobs, health checks, root info |
+
+## Transactions and concurrency
+
+| Situation | What protects it |
+|---|---|
+| Two checkouts of one cart | The cart row is locked first; cart changes take the same lock. Only the ordered items are removed from the cart |
+| Two buyers, last stock | Product rows locked (`FOR UPDATE`) in id order, stock decremented in the same transaction |
+| Farmer edits a product while it sells or is blocked | The product row is locked and only the changed columns are written |
+| Two "Pay" requests for one checkout or subscription | Transaction-level advisory lock; the second request reuses the open attempt or gets 409 `PAYMENT_STARTING` |
+| Payment callback and expiry at the same time | Same lock order everywhere: payment transaction, then checkout group (or farmer, then subscription) |
+| Gateway cannot be asked whether something was paid | Expiry is postponed to a later run; it is never treated as "not paid" |
+| Scheduled job on two instances | `pg_try_advisory_xact_lock` inside a transaction, so it also works behind Neon's connection pooler |
+| A transaction that waits too long | `TransactionTimeoutSubscriber` (`src/database/db-options.ts`) sets `statement_timeout` to 90% and `lock_timeout` to two thirds of `DATABASE_QUERY_TIMEOUT_MS` for each transaction (not for migrations) |
 
 ## Provider pattern
 

@@ -32,9 +32,12 @@ Requirements: Node.js 22+, PostgreSQL 14+ (Neon or local).
 |---|---|
 | `1765900000001-InitialSchema` | Every table, enum, index (incl. partial unique indexes), CHECK and foreign key; `uuid-ossp`; sequences `order_number_seq`, `checkout_group_number_seq`. Requires an **empty** database. |
 | `1765900000002-SeedReferenceData` | 9 categories, 64 district coordinates, delivery settings (mileage 8 km/l, operating factor 2.5, base ৳150, minimum ৳300, road factor 1.3), plans FREE ৳0, PREMIUM_MONTHLY ৳299/30 days, PREMIUM_YEARLY ৳2,999/365 days. **No diesel price** is seeded. |
+| `1765900000003-AddUserTokenVersion` | `users.token_version` for logout and password change. |
+| `1765900000004-AddStripePaymentMethod` | `STRIPE` value in the payment-method enums. |
+| `1765900000005-AddIntegrityConstraints` | Extra integrity rules; see [05-backend/DATABASE_MIGRATIONS.md](05-backend/DATABASE_MIGRATIONS.md). |
 
-Both were verified on PostgreSQL 18: up, revert, revert, up. `migration:generate` afterwards reports only 4 known
-TypeORM false positives (array/jsonb default expressions), no real drift.
+All five were applied to an empty PostgreSQL 16 database on 2026-12-25: `db:verify` reports no drift (4 known
+TypeORM default-expression notices are ignored). Revert and re-apply is covered by the integration test.
 
 ## 2. After the first migration (required admin steps)
 
@@ -64,12 +67,11 @@ The old app created its schema with `synchronize`, so migration 0001 cannot run 
    ```
    `db:reset` refuses to run when `NODE_ENV=production` or when either confirmation does not match the live connection.
 
-Nothing in this repository ever connected to, or reset, the Neon database during Stage 3 development; all tests ran on
-a throwaway local PostgreSQL database.
+Automated tests never connect to Neon; they refuse hosted databases and run on a throwaway local PostgreSQL database.
 
 ## 4. Render deployment
 
-- Build command: `npm ci && npm run build`
+- Build command: `npm ci --include=dev && npm run build` (the build needs dev dependencies)
 - Start command: `npm run migration:run:prod && npm run start:prod`
 - Health check path: `/api/health` (readiness: `/api/health/ready`)
 - Environment: everything in `.env.example`. In production (`NODE_ENV=production`) the Cloudinary variables are required
@@ -78,8 +80,8 @@ a throwaway local PostgreSQL database.
   Add the webhook endpoint `https://<render-host>/api/payments/stripe/webhook` in the Stripe Dashboard (test mode) and put its
   signing secret in `STRIPE_WEBHOOK_SECRET`. See [05-backend/STRIPE_PAYMENT_INTEGRATION.md](05-backend/STRIPE_PAYMENT_INTEGRATION.md).
 - Render free instances sleep. Nothing correctness-critical depends on timers: checkout groups expire lazily when read or
-  paid, premium access is decided by dates, and jobs catch up when the instance wakes. Jobs use PostgreSQL advisory locks,
-  so running more than one instance is safe.
+  paid, premium access is decided by dates, and jobs catch up when the instance wakes. Jobs use transaction-level PostgreSQL advisory locks,
+  which work behind Neon's pooler, so running more than one instance is safe.
 
 ## 5. External credentials still needed for external verification
 

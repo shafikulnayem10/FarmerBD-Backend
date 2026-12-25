@@ -4,9 +4,9 @@ Credential setup steps: [../EXTERNAL_CREDENTIAL_SETUP_GUIDE.md](../EXTERNAL_CRED
 
 | Service | Code | Without credentials | Verified against the real service? |
 |---|---|---|---|
-| PostgreSQL (local) | TypeORM | app does not start | **Yes** — local PostgreSQL 18 (`FarmerBD_DB` and a throwaway test cluster) |
-| Neon PostgreSQL | same | — | **No** — not contacted in this work |
-| Stripe Checkout (test mode, default) | `src/payments/gateway/stripe.gateway.ts` | session fails with `PAYMENT_GATEWAY_NOT_CONFIGURED`, checkout stays payable; COD works | **No** — fake gateway and mocked HTTP only. See [STRIPE_PAYMENT_INTEGRATION.md](STRIPE_PAYMENT_INTEGRATION.md) |
+| PostgreSQL (local) | TypeORM | app does not start | **Yes** — local PostgreSQL 18 and 16 |
+| Neon PostgreSQL | same | — | **Yes** — used by the deployed service (migration 5 applied, readiness reported the database up, per the owner's Render logs) |
+| Stripe Checkout (test mode, default) | `src/payments/gateway/stripe.gateway.ts` | session fails with `PAYMENT_GATEWAY_NOT_CONFIGURED`, checkout stays payable; COD works | **Once, locally** — test-mode payment on 2026-12-18; not checked on the deployed service. See [STRIPE_PAYMENT_INTEGRATION.md](STRIPE_PAYMENT_INTEGRATION.md) |
 | SSLCommerz sandbox (only with `PAYMENT_PROVIDER=sslcommerz`) | `src/payments/gateway/sslcommerz.gateway.ts` | checkout online → 503 `PAYMENT_GATEWAY_NOT_CONFIGURED`; COD works | **No** — tested with a fake gateway and mocked HTTP only |
 | Cloudinary | `src/media/cloudinary-storage.provider.ts` | uploads → 503 `STORAGE_NOT_CONFIGURED` | **No** — fake storage only |
 | Groq | `src/chatbot/llm/groq.provider.ts` | rule answers only | **No** — mocked HTTP only |

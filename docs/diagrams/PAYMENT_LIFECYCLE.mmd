@@ -26,4 +26,4 @@ sequenceDiagram
     API->>DB: this attempt FAILED, checkout group stays PENDING (buyer may retry: POST /api/checkout-groups/:id/pay)
   end
   API-->>B: 303 redirect to FRONTEND_URL/payment/result?group=<groupNumber>
-  Note over API,DB: Unpaid after PAYMENT_EXPIRY_MINUTES (30) → payment EXPIRED, orders CANCELLED, stock released (job + lazy check)
+  Note over API,DB: Unpaid after PAYMENT_EXPIRY_MINUTES (30) → payment EXPIRED, orders CANCELLED, stock released (job + lazy check, postponed while the gateway cannot be asked)

@@ -30,7 +30,7 @@ npm run db:verify
 npm run start:dev
 ```
 
-- `db:verify` should report `pending: none` and `drift: 0`.
+- `db:verify` should report `pending: none` and `drift: 0` (five migrations).
 - The API runs on `http://localhost:3000`, and every path starts with `/api`.
 
 ### 0.2 Pick a tool
@@ -400,6 +400,7 @@ Note `orderId`.
   - the order is `CANCELLED` with reason `PAYMENT_EXPIRED`;
   - the product stock is back.
 - The check runs every 5 minutes, and also whenever the checkout is read.
+- If Stripe cannot be reached at that moment, the checkout stays `PENDING` and is checked again later.
 
 ### 18.6 Refund (paid order cancelled)
 1. Admin: `PATCH /api/admin/orders/:orderId/cancel` `{ "reason": "Farmer cannot supply" }` on a **paid** order.
@@ -421,6 +422,9 @@ Note `orderId`.
   - `POST /api/admin/payments/:id/release` `{ "note": "Checked" }`, `POST /api/admin/payments/:id/reject-hold`
     `{ "reason": "..." }` and `POST /api/admin/payments/:id/mark-refunded` `{ "refundRef": "re_..." }` apply only to
     payments on hold or flagged for refund (otherwise 409).
+
+- **Pay pressed twice at once:** send `POST /api/checkout-groups/:id/pay` twice together. Pass: one session; the
+  other answer returns the same one, or 409 `PAYMENT_STARTING`.
 
 ### 18.8 The callback endpoints (called by Stripe, not by you)
 - `GET /api/payments/stripe/return`: the browser comes back after paying.

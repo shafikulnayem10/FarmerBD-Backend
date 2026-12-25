@@ -1,9 +1,9 @@
 # Frontend handoff
 
 Everything a frontend developer needs to start building against the FarmerBD backend.
-Backend state: all features implemented; 224 automated tests pass on a local database
-([testing/AUTOMATED_TEST_REPORT.md](testing/AUTOMATED_TEST_REPORT.md)). External services (Stripe test mode, Cloudinary, AI)
-are **not yet verified with real credentials** — see item 28.
+Backend state: all features implemented and deployed; 250 automated tests pass on a local database (2026-12-25)
+([testing/AUTOMATED_TEST_REPORT.md](testing/AUTOMATED_TEST_REPORT.md)). Cloudinary and AI are **not yet verified with real
+credentials**; Stripe test mode was checked once, locally — see item 28.
 
 ## Contents
 
@@ -27,12 +27,15 @@ npm run start:dev           # http://localhost:3000/api
 First setup as admin (log in with `ADMIN_EMAIL`/`ADMIN_PASSWORD`):
 `POST /api/admin/fuel-prices` (`{"fuelType":"DIESEL","pricePerLiter":<real price>,"effectiveFrom":"YYYY-MM-DD"}`) — without it
 no delivery fee can be quoted. Then register test users through the API and verify farmers/transporters.
-The Postman collection `docs/Project_API_Testing/FarmerBD_AllRoles_Combined_Flow.json` walks through all roles.
+The Thunder Client collection `docs/Project_API_Testing/FarmerBD_AllRoles_Combined_Flow.json` walks through all roles.
 
 ## 3. Base URL and environment
 
 Frontend env: `VITE_API_URL=http://localhost:3000/api`. Backend env: `FRONTEND_URL` must equal the frontend origin
 (CORS and payment redirects).
+
+The deployed API is `https://farmerbd-backend.onrender.com/api`. A browser front end can call it only when its origin equals
+the `FRONTEND_URL` set on Render. The free instance sleeps when idle, so the first request can be slow.
 
 ## 4. API reference sources
 
@@ -65,6 +68,7 @@ Success: `{ success: true, data, meta? }`. Error: see item 9. Always read `data`
 
 `{ success:false, statusCode, error, message, code?, upgradeUrl?, details, path, requestId, timestamp }`.
 Use `code` for logic and `message` for display. Full list: [05-backend/ERROR_HANDLING.md](05-backend/ERROR_HANDLING.md).
+Retry later or again for `PAYMENT_STARTING`, `PAYMENT_VERIFICATION_UNAVAILABLE` and `DELIVERY_CHANGED`.
 
 ## 10. Validation errors
 
@@ -312,7 +316,8 @@ Build order (each step usable on its own):
 
 ## 28. Limitations and not-yet-verified parts
 
-- Stripe, Cloudinary, Groq, Gemini and Neon have **not** been tested with real credentials; only fakes/mocks.
+- Cloudinary, Groq, Gemini and SSLCommerz have **not** been tested with real credentials; only fakes/mocks.
+- Stripe test mode was checked once on a local backend (2026-12-18), not on the deployed one.
 - No refresh tokens, email verification, password reset by email, SMS or push.
 - Refunds are recorded manually by admin (money is refunded in the Stripe test dashboard).
 - Delivery fees follow the approved dedicated-trip formula and can be large for small, long-distance orders (e.g. 203 km → ৳6,505.63 in the recorded example).

@@ -16,7 +16,7 @@ Requirement coverage: [../testing/REQUIREMENT_TEST_MATRIX.md](../testing/REQUIRE
 |---|---|---|---|
 | unit | `src/**/*.spec.ts` | Pure rules: transitions, fee math, analytics rules, entitlement, guards, DTO validation, payment rules, gateway/LLM clients (mocked HTTP), chatbot safety, utils | no |
 | integration | `test/integration/*.int-spec.ts` | Migrations (order, drift, revert, seed), DB constraints, transactional rollback, locks, scheduled jobs, LLM fallback | yes |
-| e2e | `test/*.e2e-spec.ts` (except below) | Complete user workflows over HTTP for all four roles | yes |
+| e2e | `test/*.e2e-spec.ts` (except below) | Complete user workflows over HTTP for all four roles, and concurrent product changes (`test/product-concurrency.e2e-spec.ts`) | yes |
 | security | `test/security.e2e-spec.ts`, `test/rate-limit.e2e-spec.ts` | Auth, sessions, role matrix, IDOR, privacy, mass assignment, injection, leaks, rate limits | yes |
 | contract | `test/contract.e2e-spec.ts` | OpenAPI completeness, docs in sync, envelopes, pagination, status codes, error format, CORS/headers | yes |
 
@@ -58,8 +58,9 @@ The test database is wiped and rebuilt by the tests; never use your development 
 | Real Stripe test-mode payment | Needs a `sk_test_` key and webhook secret | Manual steps in [../05-backend/STRIPE_PAYMENT_INTEGRATION.md](../05-backend/STRIPE_PAYMENT_INTEGRATION.md) |
 | Real Cloudinary upload | Needs credentials | Same guide |
 | Real Groq/Gemini answers | Needs keys; non-deterministic | Same guide |
-| Neon connectivity | Must not run tests against hosted DB | `npm run db:whoami`, `npm run db:verify` (read-only) |
+| Hosted Neon database | Must not run tests against hosted DB | `npm run db:whoami`, `npm run db:verify` (read-only) |
 | Load/performance | Out of scope for the course deliverable | Future work |
+| Unreachable payment gateway end to end, `PAYMENT_STARTING`, `DELIVERY_CHANGED` | No test written yet | Future work (only the gateway lookup error has a unit test, for SSLCommerz) |
 
 ## Adding tests
 

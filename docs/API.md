@@ -1,6 +1,6 @@
 # FarmerBD API reference (Stage 3)
 
-Base URL: `http://localhost:3000/api` locally, `https://<your-render-service>/api` in production.
+Base URL: `http://localhost:3000/api` locally, `https://farmerbd-backend.onrender.com/api` in production.
 
 ## Conventions
 
@@ -11,7 +11,8 @@ Base URL: `http://localhost:3000/api` locally, `https://<your-render-service>/ap
   Common `code` values: `PREMIUM_REQUIRED` (403, with `upgradeUrl`), `INVALID_ORDER_TRANSITION`, `INSUFFICIENT_STOCK`, `OUT_OF_STOCK`,
   `PRODUCT_UNAVAILABLE`, `BELOW_MIN_ORDER`, `FUEL_PRICE_UNAVAILABLE`, `PICKUP_DISTRICT_MISSING`, `DISTRICT_LOCATION_MISSING`,
   `JOB_ALREADY_TAKEN`, `CHECKOUT_NOT_PAYABLE`, `AMOUNT_OUT_OF_RANGE`, `PAYMENT_GATEWAY_NOT_CONFIGURED`, `CHAT_DISABLED`,
-  `CHAT_PROVIDER_UNAVAILABLE`, `CHAT_DAILY_LIMIT`, `DUPLICATE`, `REFERENCE_CONFLICT`, `QUERY_TIMEOUT`.
+  `CHAT_PROVIDER_UNAVAILABLE`, `CHAT_DAILY_LIMIT`, `DUPLICATE`, `REFERENCE_CONFLICT`, `QUERY_TIMEOUT`,
+  `PAYMENT_STARTING`, `PAYMENT_VERIFICATION_UNAVAILABLE`, `DELIVERY_CHANGED`.
 - **Pagination:** `?page=1&limit=10` (default 10, max 50; `page` starts at 1). Responses carry `meta: { page, limit, total, totalPages }`.
 - **Validation:** unknown body/query fields are rejected (400) on endpoints that take a DTO.
 - **Rate limits:** default 100/min per user or IP; login 5/min; register 10/min; payment start 10/min; chat 10/min and
@@ -34,7 +35,8 @@ Base URL: `http://localhost:3000/api` locally, `https://<your-render-service>/ap
    `GET /api/checkout-groups/:id`. Details: docs/05-backend/STRIPE_PAYMENT_INTEGRATION.md. With `PAYMENT_PROVIDER=sslcommerz`,
    SSLCommerz calls `POST /api/payments/sslcommerz/{success|fail|cancel|ipn}` instead.
 5. Unpaid online checkouts expire after `PAYMENT_EXPIRY_MINUTES` (30): orders `CANCELLED` (`PAYMENT_EXPIRED`), stock restored.
-   Expiry runs lazily on read/pay and in a 5-minute job; the gateway Query API is checked first.
+   Expiry runs lazily on read/pay and in a 5-minute job; the gateway is asked first, and if it cannot be reached the
+   expiry waits for a later run.
 
 ### Order lifecycle
 `PAYMENT_PENDING -> PENDING -> ACCEPTED -> PREPARING -> READY_FOR_PICKUP -> IN_TRANSIT -> DELIVERED -> COMPLETED`

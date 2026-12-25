@@ -54,3 +54,6 @@ stateDiagram-v2
 
 Every order change writes `order_status_history` (shown at `GET /api/orders/:id/timeline`) and notifies the
 affected users. Cash-on-delivery orders become `paymentStatus: PAID` when delivered.
+
+If a transporter claims or is assigned to an order at the same moment an admin cancels it, the cancel answers 409
+`DELIVERY_CHANGED`; sending it again cancels the order.

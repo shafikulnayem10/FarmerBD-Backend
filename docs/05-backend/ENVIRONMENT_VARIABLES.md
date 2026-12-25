@@ -15,7 +15,7 @@ How to obtain external credentials: [../EXTERNAL_CREDENTIAL_SETUP_GUIDE.md](../E
 | `DATABASE_MIGRATION_URL` | no | — | Direct (non-pooled) URL for migrations |
 | `DATABASE_SSL` | no | false | For field-based connection |
 | `DATABASE_POOL_MAX` | no | 10 | 1–100 |
-| `DATABASE_QUERY_TIMEOUT_MS` | no | 15000 | ≥1000 |
+| `DATABASE_QUERY_TIMEOUT_MS` | no | 15000 | ≥1000. Client query timeout; inside a transaction the server also gets `statement_timeout` (90%) and `lock_timeout` (two thirds) |
 | `JWT_SECRET` | **yes** | — | ≥32 random characters |
 | `JWT_EXPIRES_IN` | no | 3600 | seconds |
 | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE`, `ADMIN_PASSWORD` | first run | — | First admin, created only if none exists |

@@ -62,6 +62,18 @@ sequenceDiagram
   allowed 30 minutes to 24 hours. A payment that still lands after our expiry is flagged "refund needed" for the
   admin, as before.
 
+### When Stripe cannot be asked
+
+A timeout, a rate limit (429) or a Stripe server error means "not known yet", never "not paid".
+
+- **Return URL:** nothing is marked paid; the result page keeps polling.
+- **Webhook:** the API answers 503 `PAYMENT_VERIFICATION_UNAVAILABLE`, so Stripe sends the event again later.
+- **Expiry:** the checkout or subscription stays pending and is checked again on a later run.
+- **Paying again after the deadline:** 503 with the same code, so a second payment is not started.
+- **Two "Pay" requests at once:** one creates the session; the other gets the same attempt, or 409 `PAYMENT_STARTING`.
+
+No end-to-end test simulates an unreachable Stripe server.
+
 ### Webhook events used
 
 - `checkout.session.completed`, when `payment_status` is `paid`;

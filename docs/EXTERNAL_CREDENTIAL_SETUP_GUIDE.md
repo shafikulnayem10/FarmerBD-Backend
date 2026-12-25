@@ -3,7 +3,8 @@
 Step-by-step for the project owner. **Never paste keys into chat, source code, GitHub issues or commits.** Put them only
 in your local `.env` (git-ignored) and in the Render dashboard's *Environment* tab.
 
-Status today: none of these external services has been verified with real credentials in this project.
+Status (2026-12-25): Neon is used by the deployed service, and Stripe test mode was checked once on a local backend.
+Cloudinary, Groq, Gemini and SSLCommerz have not been verified with real credentials.
 The backend works without them (COD orders, no images, rule-based chat) and all automated tests use fakes.
 
 Free-tier facts below were read from the official pricing pages on **2026-12-18**; they change, so re-check before relying on them.

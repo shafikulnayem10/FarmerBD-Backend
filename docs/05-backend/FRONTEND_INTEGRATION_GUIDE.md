@@ -42,6 +42,14 @@ The backend redirects the browser to:
 
 The page must poll the API (not trust the URL) until the status is final.
 
+## Retry cases
+
+| `code` | Status | What the page should do |
+|---|---|---|
+| `PAYMENT_STARTING` | 409 | Disable the Pay button, wait a few seconds, try once more |
+| `PAYMENT_VERIFICATION_UNAVAILABLE` | 503 | Say the earlier payment is still being checked; do not start a new one; try later |
+| `DELIVERY_CHANGED` | 409 | Admin screen: reload the order, then cancel again |
+
 ## Lists
 
 All lists accept `page` and `limit` (≤50) and return `meta: { page, limit, total, totalPages }`.

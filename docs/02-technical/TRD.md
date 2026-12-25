@@ -8,7 +8,7 @@ Product requirements: [../01-product/PRD.md](../01-product/PRD.md). This documen
 |---|---|
 | Runtime | Node.js 22+, TypeScript 6 (ESM, `nodenext`) |
 | Framework | NestJS 12 (Express 5 platform) |
-| Database | PostgreSQL 16+ (Neon in production, local PostgreSQL in development; tested on 18.x) |
+| Database | PostgreSQL 16+ (Neon in production, local PostgreSQL in development; tests have run on 18.x and 16.16) |
 | ORM | TypeORM 1.1 with explicit migrations, `synchronize: false` |
 | Hosting | Render (web service) + Neon (database) — see [../06-project-plan/DEPLOYMENT_PLAN.md](../06-project-plan/DEPLOYMENT_PLAN.md) |
 | External services | Stripe Checkout in test mode (payments; SSLCommerz switchable), Cloudinary (images), Groq / Gemini (optional chat) |
@@ -21,7 +21,7 @@ Full list with versions: [TECHNOLOGY_STACK.md](TECHNOLOGY_STACK.md).
 - Success envelope `{ success: true, data, meta? }`; error envelope with `statusCode`, `error`, `message`, `code`, `details`, `path`, `requestId`, `timestamp` ([../05-backend/ERROR_HANDLING.md](../05-backend/ERROR_HANDLING.md)).
 - Pagination `page` (≥1) and `limit` (1–50, default 10) with `meta: { page, limit, total, totalPages }`.
 - OpenAPI 3 document generated from code at `/api/docs-json`, Swagger UI at `/api/docs` (disabled in production unless `SWAGGER_ENABLED=true`). Committed copy: `docs/openapi.json`.
-- 162 operations (see [../05-backend/API_ENDPOINT_INVENTORY.md](../05-backend/API_ENDPOINT_INVENTORY.md)).
+- 165 operations (see [../05-backend/API_ENDPOINT_INVENTORY.md](../05-backend/API_ENDPOINT_INVENTORY.md)).
 
 ## 3. Security requirements
 
@@ -43,7 +43,11 @@ no secrets in logs or responses.
 | Overselling | Checkout locks product rows (`SELECT … FOR UPDATE`) in a fixed order and decrements stock in the same transaction |
 | Double-processing a payment | Row lock on the payment transaction + idempotent status checks; IPN and redirect can arrive in any order |
 | Double claim of a job | Row lock on the order + partial unique index on active deliveries |
-| Concurrent checkouts by one buyer | Per-buyer advisory lock |
+| Concurrent checkouts by one buyer | The cart row is locked before it is read; cart changes take the same lock |
+| Two payment starts for one checkout or subscription | Transaction-level advisory lock |
+| Product edit during a sale or an admin block | Row lock; only the changed columns are written |
+| Payment callback against expiry | One lock order (payment transaction first) |
+| Long waits | Per-transaction `statement_timeout` and `lock_timeout` |
 | Order status writes | Only `OrderLifecycleService` changes order status, using one transition table |
 | Delivery fee | Only `PricingService` computes it; the same code quotes and charges |
 
@@ -52,6 +56,7 @@ no secrets in logs or responses.
 `@nestjs/schedule` (disable with `JOBS_ENABLED=false`): payment expiry every 5 min, subscription sweep hourly,
 renewal reminders 10:00 Asia/Dhaka, order auto-complete hourly (after `ORDER_AUTO_COMPLETE_HOURS`, default 72).
 Correctness never depends on them: expiry and premium are also checked when data is read (Render free instances sleep).
+Each job holds a transaction-level advisory lock while it runs, which keeps one pool connection busy for that time.
 
 ## 7. Performance
 
@@ -68,7 +73,7 @@ Correctness never depends on them: expiry and premium are also checked when data
 
 ## 9. Testing requirements
 
-Vitest projects: unit, integration, e2e, security, contract; 224 automated tests on a disposable local database.
+Vitest projects: unit, integration, e2e, security, contract; 250 automated tests (database projects run on a disposable local database).
 See [../06-project-plan/TESTING_STRATEGY.md](../06-project-plan/TESTING_STRATEGY.md) and [../testing/AUTOMATED_TEST_REPORT.md](../testing/AUTOMATED_TEST_REPORT.md).
 
 ## 10. Constraints

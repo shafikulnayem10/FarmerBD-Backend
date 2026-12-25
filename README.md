@@ -7,7 +7,7 @@ Built for the course **CSC4161 - Advance Programming in Web Technology** and dem
 | Resource | Link |
 |---|---|
 | Live backend (API base URL) | https://farmerbd-backend.onrender.com/api |
-| Swagger UI (live) | https://farmerbd-backend.onrender.com/api/docs |
+| Swagger UI (live, only when `SWAGGER_ENABLED=true` on Render) | https://farmerbd-backend.onrender.com/api/docs |
 | GitHub repository | https://github.com/shafikulnayem10/FarmerBD-Backend |
 
 > **Note on cold starts:** The backend runs on Render's free tier and spins down after 15 minutes of inactivity. The first request after a pause can take around a minute. Open `/api/health` once before testing or a demo to wake the service up.
@@ -76,12 +76,14 @@ PAYMENT_PENDING -> PENDING -> ACCEPTED -> PREPARING -> READY_FOR_PICKUP -> IN_TR
 - Admin can assign a transporter, or a transporter can claim a ready job (two simultaneous claims: one gets `409`).
 - Delivered orders become `COMPLETED` automatically after 72 hours if the buyer does not confirm.
 - Reject and cancel restore the reserved stock inside a transaction.
+- One cart cannot become two orders: checkout locks the cart, and only the ordered items are removed from it.
 
 ### Payments (Stripe test mode)
 
 - Stripe Checkout hosted page; amounts in BDT.
 - The server never trusts the browser redirect or the webhook body alone. It re-reads the session from Stripe and checks payment status, transaction id, amount and currency.
 - Webhook signature verification, idempotent handling, expiry of unpaid checkouts after 30 minutes (stock is released).
+- If Stripe cannot be asked, nothing is marked paid or expired; it is checked again later.
 - A paid order that is cancelled becomes `REFUND_PENDING`. Refunds are only recorded; the admin refunds in the Stripe test dashboard.
 
 ### Premium Subscription, Analytics and Reports
@@ -95,7 +97,7 @@ PAYMENT_PENDING -> PENDING -> ACCEPTED -> PREPARING -> READY_FOR_PICKUP -> IN_TR
 - Review (verified purchase), wishlist, product reports, admin moderation with audit log.
 - In-app notifications.
 - Rule-based assistant chatbot with optional Groq (main) and Gemini (fallback); read-only tools per role.
-- Background jobs (payment expiry, subscription sweep, reminders, order auto-complete) with PostgreSQL advisory locks.
+- Background jobs (payment expiry, subscription sweep, reminders, order auto-complete) with transaction-level PostgreSQL advisory locks (safe behind Neon's connection pooler).
 - Request id, structured error envelope, rate limiting, security headers, Joi environment validation, Swagger/OpenAPI.
 
 ---
@@ -220,7 +222,7 @@ erDiagram
     ORDERS ||--|{ ORDER_ITEMS : "contains"
     ORDERS ||--o{ DELIVERIES : "delivered by"
     CHECKOUT_GROUPS ||--o{ PAYMENT_TRANSACTIONS : "paid by"
-    USERS ||--o{ SUBSCRIPTIONS : "farmer buys"
+    FARMER_PROFILES ||--o{ FARMER_SUBSCRIPTIONS : "buys"
 ```
 
 ### Database Rules
@@ -230,6 +232,8 @@ erDiagram
 - Money and quantity columns use a numeric transformer so TypeORM returns numbers instead of strings.
 - Stock is changed only inside transactions that lock the product rows.
 - Delivery fee, distance and fuel price are saved as a snapshot on the order.
+- The database also enforces: positive cart quantity, order line total matching price x quantity, a non-negative delivery fare, one default address per buyer and a single delivery settings row.
+- Every transaction gets a `statement_timeout` and a `lock_timeout` (not used for migrations).
 
 ---
 
@@ -350,9 +354,10 @@ Authorization: Bearer <accessToken>
 | 401 | Missing or invalid token |
 | 403 | Wrong role, suspended account, or `PREMIUM_REQUIRED` |
 | 404 | Not found, or not owned by the logged-in user |
-| 409 | Conflict: duplicate data, not enough stock, wrong order status |
+| 409 | Conflict: duplicate data, not enough stock, wrong order status. `PAYMENT_STARTING` and `DELIVERY_CHANGED` mean "try again" |
+| 500 | Unexpected error, including a database lock wait that timed out |
 | 429 | Rate limit exceeded |
-| 502 / 503 | Payment gateway or AI provider unavailable or not configured |
+| 502 / 503 | Payment gateway or AI provider unavailable or not configured (`PAYMENT_VERIFICATION_UNAVAILABLE`: try later) |
 
 ### Endpoint Overview by Role
 
@@ -389,13 +394,13 @@ The response contains `checkoutGroup`, `orders` and `payment.gatewayUrl`. Open `
 
 ### Automated tests
 
-**245 automated tests, all passing**, plus type check, build and lint (0 errors). Statement coverage is about 83%.
+**250 automated tests, all passing** (run on 2026-12-25), plus type check, build and lint (0 errors, 8 warnings). Statement coverage is about 84%.
 
 | Category | Tests |
 |---|---|
-| Unit | 117 |
+| Unit | 119 |
 | Integration (database, jobs, providers) | 18 |
-| End-to-end workflows | 71 |
+| End-to-end workflows (including concurrent product changes) | 74 |
 | Security (including rate limiting) | 24 |
 | API contract (OpenAPI and docs in sync) | 15 |
 
@@ -415,7 +420,7 @@ Payments, Cloudinary and the chatbot are tested with fake gateways, storage and 
 Import a collection from `docs/Project_API_Testing/`:
 
 - `FarmerBD_Stage3_API.postman_collection.json` - every endpoint
-- `FarmerBD_AllRoles_Combined_Flow.json` - a guided flow through all four roles
+- `FarmerBD_AllRoles_Combined_Flow.json` - a guided flow through all four roles (Thunder Client)
 
 Setup:
 
@@ -434,10 +439,17 @@ Setup:
 When two buyers order the last items at the same time, a plain read then update can sell the same stock twice. To prevent this:
 
 1. Checkout runs inside one `dataSource.transaction`.
-2. Product ids are **sorted** before locking, so two transactions always lock rows in the same order and cannot deadlock.
+2. Product ids are **sorted** before locking, so two checkouts lock product rows in the same order and do not deadlock each other.
 3. Each product is read with a `pessimistic_write` lock.
 4. The product must exist, be `ACTIVE`, meet the minimum order quantity and have enough stock. Otherwise the whole checkout fails with `409` and nothing is saved.
 5. Stock is decreased; at 0 the product becomes `OUT_OF_STOCK`.
+
+The same idea protects other writes:
+
+- The cart row is locked during checkout and during cart changes.
+- A product edit locks the row and writes only the changed columns, so it cannot undo a sale or an admin block.
+- Two "Pay" requests for one checkout are serialised with an advisory lock.
+- Payment callbacks and expiry lock rows in the same order.
 
 ### 2. One Order Lifecycle Service
 
@@ -479,14 +491,16 @@ No machine learning or LLM computes a number. Analytics are SQL plus fixed rules
 
 ### Limitations
 
-- Backend only. There is no frontend yet; see [docs/FRONTEND_HANDOFF.md](docs/FRONTEND_HANDOFF.md).
+- Backend only. This repository has no frontend code; see [docs/FRONTEND_HANDOFF.md](docs/FRONTEND_HANDOFF.md).
 - Refunds are only recorded. The admin refunds in the Stripe dashboard and marks it in the API.
 - Payouts to farmers and transporters are outside the software.
 - No email, SMS or push notifications (in-app only), no refresh tokens, no password reset by email.
 - Distances use district centres times a road factor, not real road routing.
 - The approved delivery fee formula can produce large fees for small, long-distance orders.
 - Caches and rate limits are in memory per instance (fine for one Render instance).
-- Stripe, Cloudinary, Groq, Gemini and Neon were mostly verified with fakes; use your own credentials for a live check.
+- Stripe test mode was checked once on a local backend; Cloudinary, Groq, Gemini and SSLCommerz are tested only with fakes.
+- A database lock timeout or deadlock is answered as `500`, not as a retryable status.
+- `npm audit` (2026-12-25) reports a high severity finding in a production dependency (`es-toolkit` through `@nestjs/config`). A fix is available and not yet applied.
 - Free hosting introduces cold-start delays.
 
 Full list: [docs/06-project-plan/KNOWN_LIMITATIONS.md](docs/06-project-plan/KNOWN_LIMITATIONS.md).
@@ -539,6 +553,13 @@ Full list: [docs/06-project-plan/KNOWN_LIMITATIONS.md](docs/06-project-plan/KNOW
 
 **Problem:** Render's free web service sleeps after 15 minutes, so the first request takes about a minute.
 **Solution:** It cannot be removed on the free tier. Open `/api/health` once before a demo.
+
+---
+
+### 10. Concurrency Gaps Found by a Database Audit
+
+**Problem:** Some requests arriving together could overwrite each other, and the job lock was not reliable behind Neon's connection pooler.
+**Solution:** Row locks before reading, one lock order for payments, transaction-level advisory locks, per-transaction time limits and migration 0005. Not every one of these fixes has its own automated test; see [docs/testing/REQUIREMENT_TEST_MATRIX.md](docs/testing/REQUIREMENT_TEST_MATRIX.md).
 
 ---
 

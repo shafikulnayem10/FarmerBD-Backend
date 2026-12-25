@@ -10,7 +10,7 @@ All controls below are implemented in code and checked by `test/security.e2e-spe
 | Passwords | bcrypt cost 10; 8–72 characters with at least one letter and one digit; never returned by any endpoint; login compares against a dummy hash for unknown emails (equal timing) |
 | Tokens | JWT HS256, secret `JWT_SECRET` (≥32 chars, enforced at startup), lifetime `JWT_EXPIRES_IN` |
 | Algorithm pinning | `none` algorithm, other keys, tampered payloads and expired tokens → 401 |
-| Session revocation | `users.token_version` is embedded as `tv`; logout and password change increment it → old tokens 401 |
+| Session revocation | `users.token_version` is embedded as `tv`; logout and password change increment it → old tokens 401. A password change saves the new hash and the new version in one transaction |
 | Role source | Role, status and version are read from the database on every request; a role written into a forged token is ignored |
 | Suspension | Suspended users get 403 at login and on every request with an old token |
 | Login enumeration | Unknown email and wrong password return the same 401 message |
@@ -38,7 +38,8 @@ All controls below are implemented in code and checked by `test/security.e2e-spe
 
 - Callbacks are never trusted: the server retrieves the Stripe Checkout Session (or calls the SSLCommerz Validation API when that provider is active), then checks transaction id, amount and currency (BDT). Stripe webhooks must carry a valid `Stripe-Signature` (HMAC-SHA256, 5-minute tolerance), and only Stripe test keys are accepted.
 - Amount mismatch, high risk or unknown transaction → payment held (`onHold`) for admin review, never auto-accepted.
-- Row locks + status checks make redirect and IPN idempotent.
+- Row locks + status checks make redirect, webhook and IPN idempotent.
+- When the gateway cannot be reached to verify a callback, nothing is marked paid and the webhook/IPN answers 503 `PAYMENT_VERIFICATION_UNAVAILABLE`, so it is not reported as handled.
 - Refunds are recorded by admin after doing them in the merchant panel; no automatic money movement.
 
 ## Transport and headers
@@ -77,4 +78,4 @@ All controls below are implemented in code and checked by `test/security.e2e-spe
 - No refresh tokens / no per-device logout (logout ends all sessions).
 - No account lock-out after many failed logins beyond rate limiting.
 - No email/phone verification (no messaging provider).
-- `npm audit` findings in dev tooling are listed in [../testing/AUTOMATED_TEST_REPORT.md](../testing/AUTOMATED_TEST_REPORT.md).
+- `npm audit` findings, including one in a production dependency (`es-toolkit` via `@nestjs/config`, seen 2026-12-25), are listed in [../testing/AUTOMATED_TEST_REPORT.md](../testing/AUTOMATED_TEST_REPORT.md).

@@ -16,9 +16,9 @@ code, or if any document mentions an `/api/...` path that does not exist.
 ## Base URL
 
 - Local: `http://localhost:3000/api`
-- Render: `https://<your-service>.onrender.com/api` (not deployed by this work)
+- Deployed (Render): `https://farmerbd-backend.onrender.com/api`. Swagger is off there unless `SWAGGER_ENABLED=true`
 
-## Groups (162 operations)
+## Groups (165 operations)
 
 auth · farmers / buyers / transporters profiles · categories · products, images, compare, related · public farmer pages ·
 wishlist · cart · checkout, buy-now, checkout groups · orders, timeline · farmer orders · deliveries, jobs, earnings ·

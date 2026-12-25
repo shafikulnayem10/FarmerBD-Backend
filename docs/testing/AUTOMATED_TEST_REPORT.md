@@ -2,8 +2,8 @@
 
 | Item | Value |
 |---|---|
-| Run | `npm run test:all` on 2026-12-18 (started 15:23:19 UTC, after the Stripe change), exit code 0 |
-| Database | Throwaway local PostgreSQL 18 cluster (`localhost:54329/farmerbd_test`), rebuilt by migrations in every DB test file. Not the app database, not Neon |
+| Run | `npm run test:all` on 2026-12-25 (started 11:56:13 UTC), exit code 0 |
+| Database | Throwaway local PostgreSQL 16.16 (`localhost:54329/farmerbd_test`), rebuilt by migrations in every DB test file. Not the app database, not Neon |
 | External services | Replaced by fakes / mocked HTTP (see "External integration status") |
 | Machine-readable results | [`results/results.json`](results/results.json), [`results/junit.xml`](results/junit.xml) |
 | Coverage | [`coverage/coverage-summary.json`](coverage/coverage-summary.json) (committed); HTML report `coverage/index.html` and `lcov.info` are generated locally (git-ignored) |
@@ -13,18 +13,18 @@
 
 | Test files | Tests | Passed | Failed | Skipped | Duration |
 |---|---|---|---|---|---|
-| 22 | 245 | **245** | 0 | 0 | 99.7 s |
+| 23 | 250 | **250** | 0 | 0 | 56.9 s |
 
 ## By category
 
 | Category | Vitest project | Files | Tests | Passed | Failed |
 |---|---|---|---|---|---|
-| Unit | unit | 11 | 117 | 117 | 0 |
+| Unit | unit | 11 | 119 | 119 | 0 |
 | Integration (database, jobs, providers) | integration | 2 | 18 | 18 | 0 |
-| End-to-end (HTTP workflows) | e2e | 6 | 71 | 71 | 0 |
+| End-to-end (HTTP workflows) | e2e | 7 | 74 | 74 | 0 |
 | Security (incl. rate limiting) | security | 2 | 24 | 24 | 0 |
 | API contract | contract | 1 | 15 | 15 | 0 |
-| **Total** | | **22** | **245** | **245** | **0** |
+| **Total** | | **23** | **250** | **250** | **0** |
 
 Per file:
 
@@ -38,7 +38,7 @@ Per file:
 | src/common/utils/utils.spec.ts | 16 |
 | src/orders/order-transitions.spec.ts | 6 |
 | src/payments/payments-rules.spec.ts | 8 |
-| src/payments/sslcommerz-gateway.spec.ts | 8 |
+| src/payments/sslcommerz-gateway.spec.ts | 10 |
 | src/payments/stripe-gateway.spec.ts | 16 |
 | src/subscriptions/entitlement.spec.ts | 5 |
 | test/integration/database.int-spec.ts | 11 |
@@ -48,6 +48,7 @@ Per file:
 | test/admin-ops.e2e-spec.ts | 9 |
 | test/coverage.e2e-spec.ts | 9 |
 | test/lifecycle.e2e-spec.ts | 5 |
+| test/product-concurrency.e2e-spec.ts | 3 |
 | test/api-examples.e2e-spec.ts | 1 (31 recorded API calls, each status-checked) |
 | test/security.e2e-spec.ts | 22 (one test calls every protected route; another checks >300 role/route pairs) |
 | test/rate-limit.e2e-spec.ts | 2 |
@@ -57,33 +58,28 @@ Per file:
 
 | Metric | Covered / total | % |
 |---|---|---|
-| Statements | 3266 / 3887 | **84.02** |
-| Branches | 1685 / 2473 | **68.13** |
-| Functions | 958 / 1084 | **88.37** |
-| Lines | 3106 / 3607 | **86.11** |
+| Statements | 3329 / 3972 | **83.81** |
+| Branches | 1725 / 2530 | **68.18** |
+| Functions | 985 / 1111 | **88.65** |
+| Lines | 3167 / 3689 | **85.84** |
 
 Lines % / branches % per module (lowest first):
 
 | Module | Lines | Branches | Note |
 |---|---|---|---|
 | media | 41.2 | 44.1 | Cloudinary provider only runs with real credentials (4.8 %) |
-| farmers | 52.9 | 46.2 | Profile-image upload and some profile validation branches |
-| jobs | 56.5 | 25.9 | Scheduler wrappers/locks; job bodies are tested directly |
-| buyers | 66.7 | 40.9 | Address edit/delete error branches |
-| transporters | 71.8 | 37.5 | Profile update validation branches |
-| payments | 82.0 | 71.2 | Stripe gateway 96.4 % lines, webhook verifier 97.0 %; remaining: SSLCommerz/reconcile error branches |
-| users | 76.5 | 40.0 | |
+| farmers | 55.4 | 46.3 | Profile-image upload and some profile validation branches |
+| jobs | 56.5 | 25.9 | Scheduler wrappers; job bodies are tested directly |
+| transporters | 66.0 | 35.7 | Profile update branches |
+| buyers | 69.6 | 41.3 | Address edit/delete error branches |
+| users | 75.0 | 50.0 | |
 | product-reports | 77.6 | 40.5 | |
-| subscriptions | 80.1 | 64.8 | |
+| subscriptions | 79.0 | 65.1 | |
 | pricing | 81.1 | 66.7 | |
-| reviews | 82.9 | 62.5 | |
-| cart, admin, deliveries, products, buyer-orders | 83.7–89.6 | 55.7–68.7 | |
-| common, farmer-orders, chatbot, categories, auth, wishlist, analytics, reports, orders | 90.4–97.9 | 56.0–91.8 | |
+| payments | 81.6 | 71.7 | Stripe gateway 94.8 % lines, webhook verifier 97.0 % |
+| database, reviews, health, cart, admin, deliveries, products | 81.8–87.5 | 55.7–100 | |
+| buyer-orders, common, farmer-orders, chatbot, categories, auth, wishlist, analytics, reports, orders | 90.6–97.9 | 56.0–100 | |
 | config, notifications, root, app files | 100 | 66.7–100 | |
-
-Coverage was raised from 73.7 % → 83.2 % statements in this work (84.0 % after the Stripe tests) by testing real business paths (images, categories,
-pricing settings, reviews moderation, refunds, reject/cancel/decline/failed delivery, re-assignment, soft delete,
-LLM providers); no test was written only to touch lines.
 
 ## Failed tests
 
@@ -101,13 +97,30 @@ None. No test is skipped, marked `todo`, retried or excluded.
 | lint review | Untrusted gateway values could be stored as `"[object Object]"` | Scalar-only conversion + unit test |
 | browser parse check | 5 of 21 Mermaid diagrams did not render | Fixed; all 22 parse with Mermaid 11.17.2 |
 
+## Fixed by the later ACID audit
+
+| Problem | Fix |
+|---|---|
+| Two checkouts of one cart, or a cart change during checkout, could give wrong orders | Cart row lock; only ordered items are removed |
+| A product edit could undo a sale or an admin block made at the same time | Product row lock; only changed columns are written |
+| Profile, address and delivery-settings edits could overwrite each other | Row lock before read |
+| Password could be saved while old sessions stayed alive | Hash and session version saved in one transaction |
+| "Gateway could not be asked" was treated like "not paid" | Expiry postponed; callbacks answer 503 |
+| Payment callback and expiry locked rows in opposite order | One lock order |
+| Session-level job lock is unreliable behind a connection pooler | Transaction-level advisory lock |
+| Some rules existed only in code | Migration 5 adds them to the database |
+| Server had no per-transaction time limits | `statement_timeout` and `lock_timeout` per transaction |
+
+Only the three product-edit cases have their own new tests (`test/product-concurrency.e2e-spec.ts`), plus the changed
+SSLCommerz lookup tests. The other fixes are not each proven by a dedicated test.
+
 ## External integration status
 
 | Service | Real | Mock / fake | Not verified |
 |---|---|---|---|
-| PostgreSQL (local) | **Yes** — all DB tests and migrations ran on real PostgreSQL 18 | — | — |
-| Neon PostgreSQL | — | — | **Not verified** (never contacted; tests refuse hosted DBs) |
-| Stripe (test mode, default) | — | FakePaymentGateway (e2e), mocked `fetch` (unit: session fields, poisha, expiry limits, lookup), real HMAC signature checks | **Not verified** against Stripe servers (no key) |
+| PostgreSQL (local) | **Yes** — all DB tests and migrations ran on real PostgreSQL 16.16 (earlier runs: 18) | — | — |
+| Neon PostgreSQL | Used by the deployed service (owner's Render logs) | — | Not covered by automated tests (they refuse hosted DBs) |
+| Stripe (test mode, default) | One manual local payment on 2026-12-18 | FakePaymentGateway (e2e), mocked `fetch` (unit: session fields, poisha, expiry limits, lookup), real HMAC signature checks | Not repeated on 2026-12-25; not checked on the deployed service |
 | SSLCommerz (optional provider) | — | mocked `fetch` (unit) | **Not verified**; servers unreachable |
 | Cloudinary | — | FakeStorage (e2e) | **Not verified** |
 | Groq | — | FakeLlmProvider (e2e), mocked `fetch` (unit) | **Not verified** |
@@ -116,24 +129,24 @@ None. No test is skipped, marked `todo`, retried or excluded.
 A passing fake means FarmerBD's own logic is correct for the responses the fake returns. It does not show that the
 real service accepts our requests.
 
-## Other quality checks (same day)
+## Other quality checks (2026-12-25 unless noted)
 
 | Check | Result |
 |---|---|
 | `tsc --noEmit` | 0 errors |
 | `npm run build` (with Swagger plugin) | success |
-| `npm run lint` (oxlint, type-aware) | 0 errors, 7 warnings (reviewed: 5 Joi `.when({then})` false positives, 2 harmless DTO spreads) |
-| `npm audit --omit=dev` | **0 vulnerabilities** in production dependencies |
-| `npm audit` (incl. dev) | 7 remaining in dev tooling (2 high: `tmp`, `undici` via `@nestjs/mau`; 1 moderate; 4 low). Critical `vite` and `minimatch` fixed with `npm audit fix` (non-breaking) |
-| `npm run docs:check` | all documented `/api` paths and source paths exist |
-| Mermaid diagrams | 22 / 22 parse (Mermaid 11.17.2, checked in a browser) |
-| `.env.example` | passes the app's Joi schema (with JWT secret and DB URL filled) |
+| `npm run lint` (oxlint, type-aware) | 0 errors, 8 warnings (6 Joi `.when({then})` `no-thenable`, 2 `no-misused-spread`) |
+| `npm audit --omit=dev` | **2 high** in production: `es-toolkit` 1.52.0 through `@nestjs/config`; npm reports a fix, not applied |
+| `npm audit` (incl. dev) | 9 findings: 4 high, 1 moderate, 4 low |
+| `npm run openapi:export` / `npm run docs:api` | 144 paths, 165 operations; `openapi.json` and the endpoint inventory unchanged |
+| `npm run docs:check` | all documented `/api` paths exist |
+| `db:verify` on an empty migrated database | no entity drift (4 known notices ignored) |
+| Mermaid diagrams | 23 / 23 parse (Mermaid 11.17.2 parser) |
+| `.env.example` against the Joi schema | checked 2026-12-18, not repeated |
 
 ## Requirement matrix summary
 
-From [REQUIREMENT_TEST_MATRIX.md](REQUIREMENT_TEST_MATRIX.md): **50 PASS**, **5 BLOCKED** (real Stripe, Cloudinary,
-Groq/Gemini need credentials), **2 NOT TESTED** (Neon connectivity, SSLCommerz as optional provider), 0 FAIL, 0 NOT IMPLEMENTED. Load/performance testing
-was not done.
+From [REQUIREMENT_TEST_MATRIX.md](REQUIREMENT_TEST_MATRIX.md): **53 PASS**, **3 BLOCKED** (Cloudinary, real AI answers), **2 NOT TESTED** (hosted Neon, SSLCommerz), 0 FAIL, 0 NOT IMPLEMENTED. Load/performance testing was not done.
 
 ## Verdict
 

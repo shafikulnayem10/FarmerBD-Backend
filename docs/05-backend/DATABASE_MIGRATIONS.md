@@ -9,9 +9,17 @@ Schema and table reference: [../02-technical/DATABASE_DESIGN.md](../02-technical
 | 1 | `InitialSchema1765900000001` | All 30 domain tables, enums, constraints, indexes, `uuid-ossp` |
 | 2 | `SeedReferenceData1765900000002` | 9 categories, 64 district coordinates, 3 subscription plans, default delivery settings (idempotent; **no** fuel price) |
 | 3 | `AddUserTokenVersion1765900000003` | `users.token_version` (+ check ≥ 0) for logout / password-change session ending |
+| 4 | `AddStripePaymentMethod1765900000004` | Adds `STRIPE` to both payment-method enums |
+| 5 | `AddIntegrityConstraints1765900000005` | Checks on cart quantity, order line total and delivery fare; one default address per buyer; one delivery settings row |
 
-All three have working `down` methods (tested: revert all → only the `migrations` table remains → re-apply).
-`synchronize` is never enabled.
+Reverting every migration and applying them again is covered by the integration test. The `down` of migration 4 does
+nothing, because PostgreSQL cannot drop a single enum value. `synchronize` is never enabled.
+
+### About migration 5
+
+- It runs in one transaction: if any existing row breaks a new rule, the migration fails and nothing changes.
+- It edits data in one case only: a buyer with several default addresses keeps the most recently updated one as default.
+  Reverting the migration removes the rules but does not restore the other default flags.
 
 ## Commands
 
@@ -27,16 +35,15 @@ All three have working `down` methods (tested: revert all → only the `migratio
 
 Migrations use `DATABASE_MIGRATION_URL` when set (Neon direct connection), otherwise the normal connection.
 
-## Your local database right now
-
-The local `FarmerBD_DB` was verified with migrations 1–2 and zero drift. Migration 3 was added in this stage, so run once:
+## Bringing a database up to date
 
 ```bash
 npm run migration:run
 npm run db:verify
 ```
 
-Expected: `pending: none`, `drift: 0`. It only adds a column with default 0; no data is removed.
+Expected: `pending: none` and `entity drift: 0`. A deployed service applies pending migrations at start
+(`npm run migration:run:prod`), so no separate step is needed on Render.
 
 ## Writing a new migration
 

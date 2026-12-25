@@ -1,6 +1,6 @@
 # FarmerBD — Product Requirements Document (PRD)
 
-Status: backend implemented and tested (Stage 3). Frontend: not started.
+Status: backend implemented, tested and deployed (Render + Neon). Front end: not part of this repository.
 Sources: *FarmerBD Stage 2 — Final Architecture Design* (decisions D1–D8) and the current source code.
 Each requirement ID below is traced to automated tests in [../testing/REQUIREMENT_TEST_MATRIX.md](../testing/REQUIREMENT_TEST_MATRIX.md).
 
@@ -69,7 +69,7 @@ by admin). The delivery fee paid by the buyer goes in full to the transporter. D
 | FR-DEL-1 | Admin assigns a transporter, or an available verified transporter claims a job in their service districts |
 | FR-DEL-2 | Transporter: PICKED_UP → IN_TRANSIT → DELIVERED, or FAILED with a reason; may decline before pickup |
 | FR-DEL-3 | Transporter sees earnings; delivery fare = the buyer's delivery fee |
-| FR-PAY-1 | Online payments are verified server-side (Validation API), checking transaction id, amount and currency |
+| FR-PAY-1 | Online payments are verified server-side (Stripe Checkout Session lookup, or the SSLCommerz Validation API), checking transaction id, amount and currency |
 | FR-PAY-2 | Callbacks and IPN are idempotent; unpaid checkouts expire after 30 min and release stock |
 | FR-PAY-3 | Paid orders that are cancelled become REFUND_PENDING; admin records the refund made in the merchant panel |
 | FR-SUB-1 | Farmers buy Premium (monthly/yearly); periods stack; admin can grant and revoke |

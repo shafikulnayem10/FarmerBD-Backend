@@ -21,6 +21,8 @@ flowchart TD
 
 Key rules
 - One cart per buyer; one order per farmer at checkout; all orders of one checkout share one payment (`checkoutGroup`).
+- One cart cannot become two orders: a second checkout at the same moment waits, then finds the cart empty. Only the ordered items are removed.
+- `PAYMENT_STARTING` (409) and `PAYMENT_VERIFICATION_UNAVAILABLE` (503) mean "try again shortly", not "payment failed".
 - Fees are quoted with the chosen address and the same code charges them. Prices may change between quote and checkout; the server recomputes.
 - `INSUFFICIENT_STOCK`, `OUT_OF_STOCK`, `PRODUCT_UNAVAILABLE`, `BELOW_MIN_ORDER`, `FUEL_PRICE_UNAVAILABLE` stop checkout with 409/400 and nothing is created.
 - Cancel only while PENDING. Paid + cancelled → `paymentStatus: REFUND_PENDING` until the admin records the refund.
