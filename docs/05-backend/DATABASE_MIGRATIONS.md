@@ -1,6 +1,6 @@
 # Database migrations
 
-Schema and table reference: [../02-technical/DATABASE_DESIGN.md](../02-technical/DATABASE_DESIGN.md).
+Schema and table reference: [../05-Backend-Schema.pdf](../05-Backend-Schema.pdf).
 
 ## Migrations
 

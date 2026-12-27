@@ -155,4 +155,4 @@ From [REQUIREMENT_TEST_MATRIX.md](REQUIREMENT_TEST_MATRIX.md): **53 PASS**, **3 
 The API is complete, documented and tested end to end on a real database for all four roles. Frontend work can start
 now (COD flows, catalog, dashboards, admin). Online payment, image upload and AI chat will work in the UI only after the
 owner adds credentials and runs the manual checks in [../05-backend/INTEGRATION_GUIDE.md](../05-backend/INTEGRATION_GUIDE.md);
-limitations are listed in [../06-project-plan/KNOWN_LIMITATIONS.md](../06-project-plan/KNOWN_LIMITATIONS.md).
+limitations are listed in [../02-TRD.pdf](../02-TRD.pdf).

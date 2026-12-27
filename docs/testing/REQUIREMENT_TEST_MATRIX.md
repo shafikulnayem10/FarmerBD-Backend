@@ -1,6 +1,6 @@
 # Requirement → test matrix
 
-Requirement IDs come from [../01-product/PRD.md](../01-product/PRD.md). Test references are `file › test name` and exist
+Requirement IDs come from [../01-PRD.pdf](../01-PRD.pdf). Test references are `file › test name` and exist
 in the repository. **Status rules:** PASS = an automated test for it passed in the run recorded in
 [AUTOMATED_TEST_REPORT.md](AUTOMATED_TEST_REPORT.md); NOT TESTED = no automated test (reason given);
 BLOCKED = cannot be tested without something the owner must provide; FAIL / NOT IMPLEMENTED = none at present.

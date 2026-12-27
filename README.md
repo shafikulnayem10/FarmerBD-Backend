@@ -9,6 +9,7 @@ Built for the course **CSC4161 - Advance Programming in Web Technology** and dem
 | Live backend (API base URL) | https://farmerbd-backend.onrender.com/api |
 | Swagger UI (live, only when `SWAGGER_ENABLED=true` on Render) | https://farmerbd-backend.onrender.com/api/docs |
 | GitHub repository | https://github.com/shafikulnayem10/FarmerBD-Backend |
+| Web frontend repository | https://github.com/shafikulnayem10/FarmerBD-Frontend |
 
 > **Note on cold starts:** The backend runs on Render's free tier and spins down after 15 minutes of inactivity. The first request after a pause can take around a minute. Open `/api/health` once before testing or a demo to wake the service up.
 
@@ -161,7 +162,7 @@ flowchart TB
 FarmerBD-Backend/
 ├── .env.example
 ├── package.json
-├── docs/                 product, technical, flows, UI/UX, backend docs, tests, Postman collections
+├── docs/                 PRD, TRD, app flow, database schema, setup guides, tests, report, Postman collections
 ├── scripts/              test runner, API inventory, doc path check
 ├── test/                 e2e, security, contract and integration tests
 └── src/
@@ -202,10 +203,9 @@ FarmerBD-Backend/
 
 ## Data Model
 
-The database has **31 tables** created only by migrations. The full ER diagram and table design are generated from the migrated database:
+The database has **31 tables** created only by migrations. Every table, column, relationship, constraint and ER diagram is in the schema document:
 
-- [docs/02-technical/ER_DIAGRAM.md](docs/02-technical/ER_DIAGRAM.md)
-- [docs/02-technical/DATABASE_DESIGN.md](docs/02-technical/DATABASE_DESIGN.md)
+- [docs/05-Backend-Schema.pdf](docs/05-Backend-Schema.pdf)
 
 Main relationships in short:
 
@@ -299,7 +299,7 @@ npm run docs:api           # regenerate the endpoint inventory from docs/openapi
 
 ## Environment Variables
 
-Copy `.env.example` to `.env`. **Never commit `.env`.** The full list with comments is in [.env.example](.env.example) and [docs/05-backend/ENVIRONMENT_VARIABLES.md](docs/05-backend/ENVIRONMENT_VARIABLES.md).
+Copy `.env.example` to `.env`. **Never commit `.env`.** The full list with comments is in [.env.example](.env.example); see also the Environment Configuration section of [docs/02-TRD.pdf](docs/02-TRD.pdf).
 
 | Group | Variables | Notes |
 |---|---|---|
@@ -411,7 +411,7 @@ set TEST_DATABASE_URL=postgres://postgres:<password>@localhost:5432/farmerbd_tes
 npm run test:all
 ```
 
-The test runner refuses to run against any database that is not local or whose name does not contain `test`, so the real database is never wiped. Details: [docs/testing/AUTOMATED_TEST_REPORT.md](docs/testing/AUTOMATED_TEST_REPORT.md), [docs/06-project-plan/TESTING_STRATEGY.md](docs/06-project-plan/TESTING_STRATEGY.md).
+The test runner refuses to run against any database that is not local or whose name does not contain `test`, so the real database is never wiped. Details: [docs/testing/AUTOMATED_TEST_REPORT.md](docs/testing/AUTOMATED_TEST_REPORT.md).
 
 Payments, Cloudinary and the chatbot are tested with fake gateways, storage and LLM providers. Stripe test mode was exercised manually once; Cloudinary, Groq and Gemini need your own credentials for a live check.
 
@@ -457,7 +457,7 @@ Only `OrderLifecycleService` writes `orders.status`. Allowed transitions live in
 
 ### 3. One Delivery Fee Formula
 
-`PricingService.quoteDeliveryFee` is the single place that calculates the fee, from distance (district centre coordinates times a road factor), the current diesel price and admin-editable settings. The server calculates it; the client never sends a price. The fee, distance and fuel price are saved on the order as a snapshot. The transporter's fare equals the buyer's delivery fee, so the platform takes no delivery commission. Details: [docs/01-product/BUSINESS_MODEL.md](docs/01-product/BUSINESS_MODEL.md).
+`PricingService.quoteDeliveryFee` is the single place that calculates the fee, from distance (district centre coordinates times a road factor), the current diesel price and admin-editable settings. The server calculates it; the client never sends a price. The fee, distance and fuel price are saved on the order as a snapshot. The transporter's fare equals the buyer's delivery fee, so the platform takes no delivery commission. Details: [docs/01-PRD.pdf](docs/01-PRD.pdf).
 
 ### 4. One Checkout, One Payment, Many Orders
 
@@ -491,7 +491,7 @@ No machine learning or LLM computes a number. Analytics are SQL plus fixed rules
 
 ### Limitations
 
-- Backend only. This repository has no frontend code; see [docs/FRONTEND_HANDOFF.md](docs/FRONTEND_HANDOFF.md).
+- Backend only. This repository has no frontend code; the web app is in [FarmerBD-Frontend](https://github.com/shafikulnayem10/FarmerBD-Frontend).
 - Refunds are only recorded. The admin refunds in the Stripe dashboard and marks it in the API.
 - Payouts to farmers and transporters are outside the software.
 - No email, SMS or push notifications (in-app only), no refresh tokens, no password reset by email.
@@ -503,7 +503,7 @@ No machine learning or LLM computes a number. Analytics are SQL plus fixed rules
 - `npm audit` (2026-12-25) reports a high severity finding in a production dependency (`es-toolkit` through `@nestjs/config`). A fix is available and not yet applied.
 - Free hosting introduces cold-start delays.
 
-Full list: [docs/06-project-plan/KNOWN_LIMITATIONS.md](docs/06-project-plan/KNOWN_LIMITATIONS.md).
+More: the Gaps, Limitations and Inconsistencies section of [docs/02-TRD.pdf](docs/02-TRD.pdf).
 
 ---
 
@@ -620,16 +620,17 @@ More: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), [docs/EXTERNAL_CREDENTIAL_SETUP_
 
 | Need | Document |
 |---|---|
-| Project status and remaining work | [docs/PROJECT_PROGRESS.md](docs/PROJECT_PROGRESS.md) |
-| What was built and why | [docs/STAGE3_IMPLEMENTATION_REPORT.md](docs/STAGE3_IMPLEMENTATION_REPORT.md) |
-| Frontend developer guide | [docs/FRONTEND_HANDOFF.md](docs/FRONTEND_HANDOFF.md) |
-| Product and business rules | [docs/01-product/](docs/01-product/PRD.md) |
-| Architecture, database, security | [docs/02-technical/](docs/02-technical/SYSTEM_ARCHITECTURE.md) |
-| User flows and diagrams | [docs/03-application-flow/](docs/03-application-flow/APP_FLOW.md) |
-| UI/UX brief | [docs/04-ui-ux/](docs/04-ui-ux/UI_UX_BRIEF.md) |
-| Stripe integration | [docs/05-backend/STRIPE_PAYMENT_INTEGRATION.md](docs/05-backend/STRIPE_PAYMENT_INTEGRATION.md) |
-| Test report | [docs/testing/AUTOMATED_TEST_REPORT.md](docs/testing/AUTOMATED_TEST_REPORT.md) |
-| Known limitations | [docs/06-project-plan/KNOWN_LIMITATIONS.md](docs/06-project-plan/KNOWN_LIMITATIONS.md) |
+| Product requirements and business rules | [PDF](docs/01-PRD.pdf), [Word](docs/01-PRD.docx) |
+| Architecture, security, deployment, API list | [PDF](docs/02-TRD.pdf), [Word](docs/02-TRD.docx) |
+| User and system flows | [PDF](docs/03-App-Flow.pdf), [Word](docs/03-App-Flow.docx) |
+| Database schema and ER diagrams | [PDF](docs/05-Backend-Schema.pdf), [Word](docs/05-Backend-Schema.docx) |
+| API conventions and routes | [docs/API.md](docs/API.md), [docs/openapi.json](docs/openapi.json) |
+| Deployment and credentials | [Deployment](docs/DEPLOYMENT.md), [External credential setup](docs/EXTERNAL_CREDENTIAL_SETUP_GUIDE.md) |
+| Migrations | [docs/05-backend/DATABASE_MIGRATIONS.md](docs/05-backend/DATABASE_MIGRATIONS.md) |
+| Stripe and other integrations | [Stripe](docs/05-backend/STRIPE_PAYMENT_INTEGRATION.md), [Integrations](docs/05-backend/INTEGRATION_GUIDE.md) |
+| Testing | [Test report](docs/testing/AUTOMATED_TEST_REPORT.md), [Manual testing guide](docs/testing/MANUAL_TESTING_GUIDE.md), [Requirement test matrix](docs/testing/REQUIREMENT_TEST_MATRIX.md) |
+| Project report and course requirements | [Report](docs/Project_Report/), [Requirements](docs/Project_Requirements/) |
+| Postman and Thunder Client collections | [docs/Project_API_Testing/](docs/Project_API_Testing/) |
 
 ---
 
